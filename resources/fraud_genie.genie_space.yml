@@ -1,5 +1,6 @@
-# Genie agent over the gold tables published by the pipeline. Table identifiers follow the
-# bundle's catalog/schema, so each target gets an agent pointing at its own tables.
+# Genie agent over the gold tables published by the pipeline. Table identifiers are built from
+# the catalog and schema variables in databricks.yml, so each target gets an agent pointing at
+# its own tables.
 resources:
   genie_spaces:
     fraud_genie:
@@ -12,7 +13,7 @@ resources:
           "data_sources": {
             "tables": [
               {
-                "identifier": "${var.catalog}.${resources.schemas.fraud_schema.name}.gold_destination_account_risk",
+                "identifier": "${var.catalog}.${var.schema}.gold_destination_account_risk",
                 "column_configs": [
                   {"column_name": "dest_account_id", "enable_format_assistance": true},
                   {"column_name": "dest_account_type", "enable_format_assistance": true, "enable_entity_matching": true},
@@ -30,7 +31,7 @@ resources:
                 ]
               },
               {
-                "identifier": "${var.catalog}.${resources.schemas.fraud_schema.name}.gold_fraud_features",
+                "identifier": "${var.catalog}.${var.schema}.gold_fraud_features",
                 "column_configs": [
                   {"column_name": "amount", "enable_format_assistance": true},
                   {"column_name": "amount_to_orig_balance_ratio", "enable_format_assistance": true},
@@ -64,7 +65,7 @@ resources:
                 ]
               },
               {
-                "identifier": "${var.catalog}.${resources.schemas.fraud_schema.name}.gold_fraud_summary",
+                "identifier": "${var.catalog}.${var.schema}.gold_fraud_summary",
                 "column_configs": [
                   {"column_name": "event_day", "enable_format_assistance": true},
                   {"column_name": "fraud_amount", "enable_format_assistance": true},
@@ -81,7 +82,7 @@ resources:
                 ]
               },
               {
-                "identifier": "${var.catalog}.${resources.schemas.fraud_schema.name}.gold_scored_transactions",
+                "identifier": "${var.catalog}.${var.schema}.gold_scored_transactions",
                 "column_configs": [
                   {"column_name": "amount", "enable_format_assistance": true},
                   {"column_name": "dest_account_id", "enable_format_assistance": true},
@@ -106,7 +107,7 @@ resources:
                 ]
               },
               {
-                "identifier": "${var.catalog}.${resources.schemas.fraud_schema.name}.gold_suspicious_transactions",
+                "identifier": "${var.catalog}.${var.schema}.gold_suspicious_transactions",
                 "column_configs": [
                   {"column_name": "amount", "enable_format_assistance": true},
                   {"column_name": "dest_account_id", "enable_format_assistance": true},
