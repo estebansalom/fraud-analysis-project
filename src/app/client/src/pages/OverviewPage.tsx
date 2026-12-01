@@ -11,11 +11,11 @@ import {
 import { KpiTile } from '../components/ui-bits';
 import { fmt, num, COLOR } from '../lib/format';
 import type { FraudKpis } from '../lib/types';
-
-const EMPTY = {} as Record<string, never>;
+import { useDatasetParams } from '../lib/dataset';
 
 export default function OverviewPage() {
-  const { data, loading } = useAnalyticsQuery('fraud_kpis', EMPTY);
+  const dataset = useDatasetParams();
+  const { data, loading } = useAnalyticsQuery('fraud_kpis', dataset);
   const k = (Array.isArray(data) ? (data as FraudKpis[])[0] : undefined) ?? undefined;
 
   return (
@@ -67,7 +67,7 @@ export default function OverviewPage() {
         <CardContent>
           <LineChart
             queryKey="fraud_trend"
-            parameters={EMPTY}
+            parameters={dataset}
             xKey="day_label"
             yKey="frauds"
             height={320}
@@ -88,7 +88,7 @@ export default function OverviewPage() {
           <CardContent>
             <BarChart
               queryKey="fraud_by_type"
-              parameters={EMPTY}
+              parameters={dataset}
               orientation="horizontal"
               xKey="transaction_type"
               yKey="frauds"
@@ -109,7 +109,7 @@ export default function OverviewPage() {
           <CardContent>
             <BarChart
               queryKey="fraud_by_hour"
-              parameters={EMPTY}
+              parameters={dataset}
               orientation="vertical"
               xKey="hour"
               yKey="fraud_rate"

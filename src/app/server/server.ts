@@ -52,6 +52,15 @@ function sameOrigin(req: Request): boolean {
   }
 }
 
+// Unity Catalog location of the pipeline's gold tables, set per target by the bundle
+// (resources/fraud_analyst_hub.app.yml -> config.env). The client passes them to every
+// analytics query as :catalog / :schema (bound through IDENTIFIER(), never concatenated).
+const UC_NAME = /^[A-Za-z0-9_\-]{1,255}$/;
+const DATASET = {
+  catalog: process.env.FRAUD_CATALOG ?? '',
+  schema: process.env.FRAUD_SCHEMA ?? '',
+};
+
 function analystEmail(req: Request): string {
   return req.get('x-forwarded-email') || req.get('x-forwarded-user') || 'local-dev@analyst';
 }
@@ -107,6 +116,15 @@ await createApp({
     }
 
     appkit.server.extend((app) => {
+      // Where the gold tables live (used as :catalog / :schema by every analytics query).
+      app.get('/api/config', (_req, res) => {
+        if (!UC_NAME.test(DATASET.catalog) || !UC_NAME.test(DATASET.schema)) {
+          res.status(500).json({ error: 'FRAUD_CATALOG / FRAUD_SCHEMA are not set to valid Unity Catalog names' });
+          return;
+        }
+        res.json(DATASET);
+      });
+
       // Who is signed in (for attribution on the review screen).
       app.get('/api/whoami', (req, res) => {
         res.json({ email: analystEmail(req) });

@@ -2,7 +2,11 @@
 SELECT
   CAST(amount AS DOUBLE)       AS amount,
   CAST(fraud_score AS DOUBLE)  AS fraud_score
-FROM fe_bar.default.gold_scored_transactions
+-- :catalog / :schema come from the app's FRAUD_CATALOG / FRAUD_SCHEMA (set by the bundle); the
+-- sample values are only used by type generation.
+-- @param catalog STRING = fe_bar
+-- @param schema STRING = default
+FROM IDENTIFIER(:catalog || '.' || :schema || '.gold_scored_transactions')
 WHERE (:txn_type = '' OR transaction_type = :txn_type)
   AND amount > 0
   AND (

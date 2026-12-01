@@ -10,5 +10,9 @@ SELECT
   CAST(SUM(CASE WHEN predicted_fraud = 1 AND is_fraud = 1 THEN 1 ELSE 0 END) AS DOUBLE)
     / NULLIF(SUM(predicted_fraud), 0)                                           AS precision_rate,
   MAX(scored_at)                                                                AS last_scored_at
-FROM fe_bar.default.gold_scored_transactions
+-- :catalog / :schema come from the app's FRAUD_CATALOG / FRAUD_SCHEMA (set by the bundle); the
+-- sample values are only used by type generation.
+-- @param catalog STRING = fe_bar
+-- @param schema STRING = default
+FROM IDENTIFIER(:catalog || '.' || :schema || '.gold_scored_transactions')
 WHERE CAST(:refresh_tick AS INT) >= 0

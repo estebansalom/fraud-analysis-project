@@ -13,6 +13,7 @@ import {
 import { useAnalyticsQuery } from '@databricks/appkit-ui/react';
 import { sql } from '@databricks/appkit-ui/js';
 import { fmt, num } from './format';
+import { useDatasetParams } from './dataset';
 import type { ScoringKpis, ScoredTxn, ScoreBucket } from './types';
 
 export type FeedItem = ScoredTxn & { _key: number };
@@ -75,8 +76,12 @@ export function LiveStreamProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(id);
   }, []);
 
-  const poolParams = useMemo(() => ({ refresh_tick: sql.number(bgTick), min_score: sql.number(0) }), [bgTick]);
-  const aggParams = useMemo(() => ({ refresh_tick: sql.number(bgTick) }), [bgTick]);
+  const dataset = useDatasetParams();
+  const poolParams = useMemo(
+    () => ({ ...dataset, refresh_tick: sql.number(bgTick), min_score: sql.number(0) }),
+    [dataset, bgTick],
+  );
+  const aggParams = useMemo(() => ({ ...dataset, refresh_tick: sql.number(bgTick) }), [dataset, bgTick]);
 
   const { data: kData } = useAnalyticsQuery('scoring_kpis', aggParams);
   const { data: poolData } = useAnalyticsQuery('scored_stream', poolParams);

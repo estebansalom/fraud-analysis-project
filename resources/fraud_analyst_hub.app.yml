@@ -4,6 +4,22 @@ resources:
       name: ${var.app_name}
       description: Fraud analyst console - live scoring, review queue, Genie assistant and simulation trigger
       source_code_path: ../src/app
+      # Runtime env. This overrides the env in src/app/app.yaml, so it repeats the valueFrom entries
+      # and adds where the gold tables live (read by GET /api/config, bound as :catalog / :schema).
+      config:
+        env:
+          - name: DATABRICKS_WAREHOUSE_ID
+            value_from: sql-warehouse
+          - name: DATABRICKS_JOB_ID
+            value_from: job
+          - name: DATABRICKS_GENIE_SPACE_ID
+            value_from: genie-space
+          - name: LAKEBASE_ENDPOINT
+            value_from: postgres
+          - name: FRAUD_CATALOG
+            value: ${resources.schemas.fraud_schema.catalog_name}
+          - name: FRAUD_SCHEMA
+            value: ${resources.schemas.fraud_schema.name}
       # Every dependency is a bundle reference; app.yaml reads them with valueFrom.
       resources:
         - name: sql-warehouse

@@ -22,6 +22,7 @@ import ReviewPage from './pages/ReviewPage';
 import MulePage from './pages/MulePage';
 import HistoryPage from './pages/HistoryPage';
 import { LiveStreamProvider } from './lib/live-stream';
+import { DatasetProvider } from './lib/dataset';
 
 const NAV = [
   { to: '/', label: 'Overview', icon: ShieldAlert, end: true },
@@ -127,9 +128,11 @@ const router = createBrowserRouter([
 
 export default function App() {
   return (
-    <LiveStreamProvider>
-      <RouterProvider router={router} />
-    </LiveStreamProvider>
+    <DatasetProvider>
+      <LiveStreamProvider>
+        <RouterProvider router={router} />
+      </LiveStreamProvider>
+    </DatasetProvider>
   );
 }
 

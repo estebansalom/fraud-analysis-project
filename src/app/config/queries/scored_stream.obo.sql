@@ -12,7 +12,11 @@ SELECT
   step,
   hour_of_day,
   scored_at
-FROM fe_bar.default.gold_scored_transactions
+-- :catalog / :schema come from the app's FRAUD_CATALOG / FRAUD_SCHEMA (set by the bundle); the
+-- sample values are only used by type generation.
+-- @param catalog STRING = fe_bar
+-- @param schema STRING = default
+FROM IDENTIFIER(:catalog || '.' || :schema || '.gold_scored_transactions')
 WHERE CAST(:refresh_tick AS INT) >= 0
   AND fraud_score >= :min_score
 ORDER BY scored_at DESC, step DESC

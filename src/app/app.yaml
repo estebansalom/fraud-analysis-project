@@ -14,3 +14,6 @@ env:
     valueFrom: genie-space
   - name: LAKEBASE_ENDPOINT
     valueFrom: postgres
+  # FRAUD_CATALOG / FRAUD_SCHEMA (location of the gold tables) are set per target by the bundle in
+  # resources/fraud_analyst_hub.app.yml (config.env, which overrides this list). For local dev, set
+  # them in .env.

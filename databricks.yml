@@ -21,12 +21,18 @@ variables:
   historical_data_path:
     description: Folder with the extracted Kaggle PaySim CSV (read once by the pipeline)
     default: /Volumes/fe_bar/financial_fraud_detection_dataset/kaggle_dataset/raw/
-  model_name:
-    description: Fully qualified UC name of the registered fraud model
-    default: fe_bar.default.fraud_detection_model
-  model_version:
-    description: Version of the fraud model used for scoring
-    default: "1"
+  fallback_model_uri:
+    description: >-
+      Optional models:/<catalog.schema.model>/<version> URI used for scoring until the bundle-managed model
+      (resources.registered_models.fraud_model) has a version with the model_alias alias. Empty (default):
+      gold_scored_transactions is only created after the fraud_model_training job has run.
+    default: ""
+  model_alias:
+    description: Alias set by the training job on the bundle-managed model; the pipeline scores with models:/<bundle model>@<alias>
+    default: champion
+  serving_endpoint_name:
+    description: Model Serving endpoint for the fraud model (workspace-global; namespaced per developer in dev)
+    default: fraud-detection-${workspace.current_user.domain_friendly_name}
   app_name:
     description: Databricks App name (lowercase letters, digits, hyphens; max 30 chars)
     default: fraud-hub-${workspace.current_user.domain_friendly_name}
@@ -57,6 +63,7 @@ targets:
       catalog: fe_bar
       schema: fraud_detection
       app_name: fraud-analyst-hub-prod
+      serving_endpoint_name: fraud-detection-prod
       lakebase_project_id: fraud-analyst-hub-prod
     permissions:
       - user_name: esteban.salom@databricks.com

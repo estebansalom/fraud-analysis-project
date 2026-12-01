@@ -1,0 +1,52 @@
+# Manually triggered (no schedule). Run this first in a new environment (see README):
+# 1. load_data: pipeline update; the first run loads the Kaggle history once (bronze -> silver -> gold),
+#    later runs are incremental.
+# 2. train_and_register: train on the historical gold features, register a new version of the
+#    bundle-managed UC model and point the scoring alias at it.
+# 3. deploy_serving: deploy that exact version to the Model Serving endpoint (created on first run).
+# Runs on serverless; mlflow + scikit-learn==1.7.2 are installed by the notebooks (%pip).
+resources:
+  jobs:
+    fraud_model_training:
+      name: Fraud Model Training
+      max_concurrent_runs: 1
+      queue:
+        enabled: true
+      parameters:
+        - name: catalog
+          default: ${resources.schemas.fraud_schema.catalog_name}
+        - name: schema
+          default: ${resources.schemas.fraud_schema.name}
+        - name: model_name
+          default: ${resources.registered_models.fraud_model.catalog_name}.${resources.registered_models.fraud_model.schema_name}.${resources.registered_models.fraud_model.name}
+        - name: model_alias
+          default: ${var.model_alias}
+        - name: experiment_name
+          default: ${resources.experiments.fraud_model_experiment.name}
+        - name: endpoint_name
+          default: ${var.serving_endpoint_name}
+        - name: workload_type
+          default: CPU
+        - name: workload_size
+          default: Small
+        - name: scale_to_zero_enabled
+          default: "true"
+      tasks:
+        - task_key: load_data
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.fraud_detection_pipeline.id}
+        - task_key: train_and_register
+          depends_on:
+            - task_key: load_data
+          notebook_task:
+            notebook_path: ../src/notebooks/fraud_model_training.ipynb
+        - task_key: deploy_serving
+          depends_on:
+            - task_key: train_and_register
+          # Endpoint create/update usually takes ~15 minutes
+          timeout_seconds: 3600
+          notebook_task:
+            notebook_path: ../src/notebooks/fraud_model_serving.ipynb
+            base_parameters:
+              # Exact version registered by train_and_register
+              model_version: "{{tasks.train_and_register.values.model_version}}"

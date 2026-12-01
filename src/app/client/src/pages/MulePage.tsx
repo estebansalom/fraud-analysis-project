@@ -18,11 +18,11 @@ import {
 import { KpiTile } from '../components/ui-bits';
 import { fmt, num, shortId, COLOR } from '../lib/format';
 import type { MuleAccount } from '../lib/types';
-
-const EMPTY = {} as Record<string, never>;
+import { useDatasetParams } from '../lib/dataset';
 
 export default function MulePage() {
-  const { data, loading, error } = useAnalyticsQuery('mule_accounts', EMPTY);
+  const dataset = useDatasetParams();
+  const { data, loading, error } = useAnalyticsQuery('mule_accounts', dataset);
   const rows = Array.isArray(data) ? (data as MuleAccount[]) : [];
 
   const totals = useMemo(() => {

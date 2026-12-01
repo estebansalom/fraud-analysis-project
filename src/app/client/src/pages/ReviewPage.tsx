@@ -34,6 +34,7 @@ import { ShieldAlert, ShieldCheck, HelpCircle, Inbox, Trash2 } from 'lucide-reac
 import { KpiTile, RiskBadge, FraudBadge, VerdictBadge } from '../components/ui-bits';
 import { fmt, num, shortId } from '../lib/format';
 import type { SuspiciousTxn, Review, Verdict, QueueItem } from '../lib/types';
+import { useDatasetParams } from '../lib/dataset';
 
 const RISK_LEVELS = ['CRITICAL', 'HIGH'];
 const TYPES = ['TRANSFER', 'CASH_OUT', 'CASH_IN', 'PAYMENT', 'DEBIT'];
@@ -100,9 +101,10 @@ export default function ReviewPage() {
     if (res.ok || res.status === 204) setRouted((prev) => prev.filter((r) => r.transaction_id !== id));
   }, []);
 
+  const dataset = useDatasetParams();
   const params = useMemo(
-    () => ({ risk: sql.string(risk), txn_type: sql.string(txnType) }),
-    [risk, txnType],
+    () => ({ ...dataset, risk: sql.string(risk), txn_type: sql.string(txnType) }),
+    [dataset, risk, txnType],
   );
   const { data, loading, error } = useAnalyticsQuery('investigation_queue', params);
   const rows = Array.isArray(data) ? (data as SuspiciousTxn[]) : [];

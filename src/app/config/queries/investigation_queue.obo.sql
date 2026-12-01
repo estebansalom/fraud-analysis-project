@@ -12,7 +12,11 @@ SELECT
   dest_has_fraud_history,
   is_fraud,
   is_flagged_fraud
-FROM fe_bar.default.gold_suspicious_transactions
+-- :catalog / :schema come from the app's FRAUD_CATALOG / FRAUD_SCHEMA (set by the bundle); the
+-- sample values are only used by type generation.
+-- @param catalog STRING = fe_bar
+-- @param schema STRING = default
+FROM IDENTIFIER(:catalog || '.' || :schema || '.gold_suspicious_transactions')
 WHERE (:risk = '' OR risk_level = :risk)
   AND (:txn_type = '' OR transaction_type = :txn_type)
 ORDER BY risk_score DESC, amount DESC

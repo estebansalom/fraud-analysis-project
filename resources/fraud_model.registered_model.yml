@@ -1,0 +1,10 @@
+# Bundle-managed UC model for the fraud classifier, in the bundle's schema.
+# Versions are created by the fraud_model_training job, which also moves the @champion alias
+# (var.model_alias) that the pipeline scores with.
+resources:
+  registered_models:
+    fraud_model:
+      catalog_name: ${resources.schemas.fraud_schema.catalog_name}
+      schema_name: ${resources.schemas.fraud_schema.name}
+      name: fraud_detection_model
+      comment: HistGradientBoosting fraud classifier for TRANSFER / CASH_OUT transactions, trained by the fraud_detection bundle

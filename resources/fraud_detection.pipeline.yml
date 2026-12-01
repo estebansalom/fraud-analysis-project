@@ -20,4 +20,9 @@ resources:
       configuration:
         fraud.historical_data_path: ${var.historical_data_path}
         fraud.landing_path: /Volumes/${resources.volumes.landing.catalog_name}/${resources.volumes.landing.schema_name}/${resources.volumes.landing.name}/incoming/
-        fraud.model_uri: models:/${var.model_name}/${var.model_version}
+        # Scoring model: the bundle-managed model at @<model_alias> (set by the fraud_model_training job);
+        # falls back to var.fallback_model_uri (if set) until that alias exists; with neither, the
+        # gold_scored_transactions table is not defined yet (initial data load in a new environment).
+        fraud.model_name: ${resources.registered_models.fraud_model.catalog_name}.${resources.registered_models.fraud_model.schema_name}.${resources.registered_models.fraud_model.name}
+        fraud.model_alias: ${var.model_alias}
+        fraud.fallback_model_uri: ${var.fallback_model_uri}

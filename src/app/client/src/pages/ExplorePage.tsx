@@ -28,6 +28,7 @@ import { FraudBadge } from '../components/ui-bits';
 import GenieAssistant from '../components/GenieAssistant';
 import { fmt, num, shortId, COLOR } from '../lib/format';
 import type { ExploreTxn } from '../lib/types';
+import { useDatasetParams } from '../lib/dataset';
 
 const TYPES = ['TRANSFER', 'CASH_OUT', 'CASH_IN', 'PAYMENT', 'DEBIT'];
 
@@ -38,18 +39,20 @@ export default function ExplorePage() {
   const [account, setAccount] = useState('');
   const [accountInput, setAccountInput] = useState('');
 
+  const dataset = useDatasetParams();
   const params = useMemo(
     () => ({
+      ...dataset,
       txn_type: sql.string(txnType),
       fraud_filter: sql.string(fraudFilter),
       min_amount: sql.number(Number(minAmount) || 0),
       account: sql.string(account.trim()),
     }),
-    [txnType, fraudFilter, minAmount, account],
+    [dataset, txnType, fraudFilter, minAmount, account],
   );
   const scatterParams = useMemo(
-    () => ({ txn_type: sql.string(txnType), fraud_filter: sql.string(fraudFilter) }),
-    [txnType, fraudFilter],
+    () => ({ ...dataset, txn_type: sql.string(txnType), fraud_filter: sql.string(fraudFilter) }),
+    [dataset, txnType, fraudFilter],
   );
 
   const { data, loading, error } = useAnalyticsQuery('explore_transactions', params);

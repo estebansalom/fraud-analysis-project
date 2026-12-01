@@ -1,5 +1,8 @@
 # Manually triggered (no schedule): generate simulated transactions, then run the pipeline
 # to ingest and score them.
+# Prerequisite: the fraud_model_training job has run once. simulate_stream samples destination
+# accounts from the historical silver data it loads, and gold_scored_transactions only exists once
+# a model has the scoring alias (see README).
 resources:
   jobs:
     fraud_stream_simulation:
