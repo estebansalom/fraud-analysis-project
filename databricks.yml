@@ -28,6 +28,9 @@ variables:
   warehouse_id:
     description: SQL warehouse used by the Genie agent and the app
     default: 584807d7c4dcd9a3
+  app_space:
+    description: Name of the existing App Space the app is created in (workspace-specific)
+    default: default-app-space
 
 targets:
   dev:

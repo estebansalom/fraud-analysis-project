@@ -4,6 +4,8 @@ resources:
       name: fraud-analyst-hub-${bundle.target}
       description: Fraud analyst console - live scoring, review queue, Genie assistant and simulation trigger
       source_code_path: ../src/app
+      # App Space the app is created in (App Builder apps live in a space; requires Databricks CLI >= 0.290.0)
+      space: ${var.app_space}
       # Runtime env. This overrides the env in src/app/app.yaml, so it repeats the valueFrom entries
       # and adds where the gold tables live (read by GET /api/config, bound as :catalog / :schema).
       config:

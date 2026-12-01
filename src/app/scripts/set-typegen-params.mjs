@@ -11,7 +11,12 @@ const UC_NAME = /^[A-Za-z0-9_-]+$/;
 const values = { catalog: process.env.FRAUD_CATALOG, schema: process.env.FRAUD_SCHEMA };
 
 if (!values.catalog || !values.schema) {
-  console.log('set-typegen-params: FRAUD_CATALOG / FRAUD_SCHEMA not set; keeping the sample values in the queries');
+  // Visible in the app's deployment logs: type generation will use the sample values committed in the queries
+  console.warn(
+    'set-typegen-params: WARNING FRAUD_CATALOG / FRAUD_SCHEMA are not set in the build environment ' +
+      `(FRAUD_CATALOG=${JSON.stringify(values.catalog ?? null)}, FRAUD_SCHEMA=${JSON.stringify(values.schema ?? null)}); ` +
+      'type generation keeps the sample values committed in config/queries/*.sql',
+  );
   process.exit(0);
 }
 for (const [name, value] of Object.entries(values)) {
