@@ -19,8 +19,9 @@ resources:
           default: ${var.catalog}
         - name: schema
           default: ${var.schema}
-        - name: landing_path
-          default: /Volumes/${resources.volumes.landing.catalog_name}/${resources.volumes.landing.schema_name}/${resources.volumes.landing.name}/incoming
+        # Simulated batches land in /Volumes/<catalog>/<schema>/<volume>/simulated/
+        - name: volume
+          default: ${var.volume}
       tasks:
         - task_key: simulate_stream
           notebook_task:

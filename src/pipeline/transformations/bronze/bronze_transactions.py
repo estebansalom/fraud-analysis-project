@@ -1,11 +1,16 @@
 from pyspark import pipelines as dp
 from pyspark.sql import functions as F
 
-# Both paths come from the pipeline configuration set by the bundle (resources/fraud_detection.pipeline.yml).
+import os
+
+# One data volume, set by the bundle (resources/fraud_detection.pipeline.yml): /Volumes/<catalog>/<schema>/<volume>
+VOLUME_PATH = spark.conf.get("fraud.volume_path").rstrip("/")
 # Historical PaySim CSV extracted from archive.zip (Auto Loader cannot read .zip archives directly)
-HISTORICAL_PATH = spark.conf.get("fraud.historical_data_path")
-# Landing zone (bundle-managed volume) written by the fraud_stream_simulation notebook
-SIMULATION_PATH = spark.conf.get("fraud.landing_path")
+HISTORICAL_PATH = f"{VOLUME_PATH}/historical/"
+# Micro-batches written by the fraud_stream_simulation notebook
+SIMULATION_PATH = f"{VOLUME_PATH}/simulated/"
+# Auto Loader needs the folder to exist; the first pipeline run happens before any simulation
+os.makedirs(SIMULATION_PATH, exist_ok=True)
 
 RAW_SCHEMA = (
     "step INT, type STRING, amount DOUBLE, nameOrig STRING, oldbalanceOrg DOUBLE, newbalanceOrig DOUBLE, "
@@ -16,7 +21,7 @@ dp.create_streaming_table(
     name="bronze_transactions",
     comment=(
         "Raw mobile-money transactions: the Kaggle PaySim history (loaded once) plus simulated "
-        "transactions streamed from the landing zone. One row per source CSV record plus ingestion metadata."
+        "transactions streamed from the simulated/ folder. One row per source CSV record plus ingestion metadata."
     ),
 )
 

@@ -1,5 +1,5 @@
 # Manually triggered (no schedule). Run this first in a new environment (see README):
-# 0. unzip_dataset: extract the Kaggle archive.zip in /Volumes/<catalog>/<schema>/kaggle_dataset to its raw/ folder
+# 0. unzip_dataset: extract the Kaggle archive.zip in /Volumes/<catalog>/<schema>/<volume> to its historical/ folder
 #    (skipped when already extracted).
 # 1. load_data: pipeline update; the first run loads the Kaggle history once (bronze -> silver -> gold),
 #    later runs are incremental.
@@ -19,6 +19,8 @@ resources:
           default: ${var.catalog}
         - name: schema
           default: ${var.schema}
+        - name: volume
+          default: ${var.volume}
         - name: model_name
           default: ${resources.registered_models.fraud_model.catalog_name}.${resources.registered_models.fraud_model.schema_name}.${resources.registered_models.fraud_model.name}
         - name: model_alias
@@ -37,11 +39,10 @@ resources:
         - task_key: unzip_dataset
           notebook_task:
             notebook_path: ../src/notebooks/unzip_kaggle_dataset.ipynb
-            # Reads the job-level catalog/schema; the archive lives in the kaggle_dataset volume
+            # Reads the job-level catalog/schema/volume
             base_parameters:
-              volume: kaggle_dataset
               archive_name: archive.zip
-              output_dir: raw
+              output_dir: historical
         - task_key: load_data
           depends_on:
             - task_key: unzip_dataset

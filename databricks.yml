@@ -10,15 +10,21 @@ include:
   - resources/*.yml
 
 # The only variables. Every resource reads and writes in ${var.catalog}.${var.schema}:
-# the Kaggle archive (volume kaggle_dataset), the landing volume, the pipeline tables and the model.
+# the data volume ${var.volume} (historical/ and simulated/ folders), the pipeline tables and the model.
 # Workspace-global names (app, Lakebase project, serving endpoint) are suffixed with ${bundle.target}.
 variables:
   catalog:
     description: Unity Catalog catalog used by every resource in the bundle
     default: fe_bar
   schema:
-    description: Schema used by every resource (holds the kaggle_dataset volume, the landing volume, the pipeline tables and the model)
+    description: Schema used by every resource (holds the data volume, the pipeline tables and the model)
     default: financial_fraud_detection_dataset
+  volume:
+    description: >-
+      Existing volume in <catalog>.<schema> with the Kaggle archive.zip at its root. Folders: historical/
+      (CSV extracted from archive.zip, loaded once by the pipeline) and simulated/ (micro-batches written
+      by the stream simulation, ingested incrementally by the pipeline)
+    default: kaggle_dataset
   warehouse_id:
     description: SQL warehouse used by the Genie agent and the app
     default: 584807d7c4dcd9a3

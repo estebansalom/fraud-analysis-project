@@ -3,7 +3,7 @@
 # MAGIC %md
 # MAGIC # Fraud Stream Simulation
 # MAGIC
-# MAGIC Generates 5,000 synthetic PaySim-style transactions (a mix of legitimate and fraudulent) and lands them as time-ordered CSV micro-batches in the bundle's landing volume (`landing_path` job parameter). The Fraud_Detection_Pipeline ingests them (`bronze_simulated_stream` flow) and scores them with the configured fraud model in `gold_scored_transactions`. The ground-truth `isFraud` label is kept only to evaluate the scores; the model never sees it.
+# MAGIC Generates 5,000 synthetic PaySim-style transactions (a mix of legitimate and fraudulent) and lands them as time-ordered CSV micro-batches in the `simulated/` folder of the data volume (`/Volumes/<catalog>/<schema>/<volume>/simulated`, from the job parameters). The Fraud_Detection_Pipeline ingests them (`bronze_simulated_stream` flow) and scores them with the configured fraud model in `gold_scored_transactions`. The ground-truth `isFraud` label is kept only to evaluate the scores; the model never sees it.
 
 # COMMAND ----------
 
@@ -24,14 +24,16 @@ START_STEP = 745           # first hour after the historical data (steps 1-743);
 # Supplied as job parameters by the bundle (resources/fraud_stream_simulation.job.yml)
 dbutils.widgets.text("catalog", "fe_bar")
 dbutils.widgets.text("schema", "financial_fraud_detection_dataset")
-dbutils.widgets.text("landing_path", "")
+dbutils.widgets.text("volume", "kaggle_dataset")
 CATALOG = dbutils.widgets.get("catalog")
 SCHEMA = dbutils.widgets.get("schema")
+VOLUME = dbutils.widgets.get("volume")
 
 HISTORY_TABLE = f"`{CATALOG}`.`{SCHEMA}`.silver_transactions"
 
-# Landing zone read by the pipeline's bronze_simulated_stream flow
-LANDING = dbutils.widgets.get("landing_path") or f"/Volumes/{CATALOG}/{SCHEMA}/landing/incoming"
+# simulated/ folder of the data volume (historical/ holds the Kaggle CSV), read by the pipeline's
+# bronze_simulated_stream flow
+LANDING = f"/Volumes/{CATALOG}/{SCHEMA}/{VOLUME}/simulated"
 RUN_ID = uuid.uuid4().hex[:8]
 SEED = int(RUN_ID, 16)     # new random data on every (scheduled) run; set a fixed int to reproduce a run
 

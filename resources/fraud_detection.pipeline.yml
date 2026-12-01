@@ -18,9 +18,9 @@ resources:
           - scikit-learn==1.7.2
       # Read by the transformation code via spark.conf.get(...)
       configuration:
-        # Extracted by the unzip_dataset task of the fraud_model_training job
-        fraud.historical_data_path: /Volumes/${var.catalog}/${var.schema}/kaggle_dataset/raw/
-        fraud.landing_path: /Volumes/${resources.volumes.landing.catalog_name}/${resources.volumes.landing.schema_name}/${resources.volumes.landing.name}/incoming/
+        # Data volume: historical/ (extracted by the unzip_dataset task of the fraud_model_training job)
+        # and simulated/ (written by the fraud_stream_simulation job)
+        fraud.volume_path: /Volumes/${var.catalog}/${var.schema}/${var.volume}
         # Scoring model: the bundle-managed model at @champion (set by the fraud_model_training job).
         # Until that alias exists, gold_scored_transactions is not defined (initial load in a new environment).
         fraud.model_name: ${resources.registered_models.fraud_model.catalog_name}.${resources.registered_models.fraud_model.schema_name}.${resources.registered_models.fraud_model.name}
