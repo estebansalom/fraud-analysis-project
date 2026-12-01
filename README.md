@@ -76,20 +76,45 @@ but keeping the values in `databricks.yml` keeps every deploy of a target consis
 
 ## Setting up a new environment
 
-The resources depend on each other in this order:
+Some resources can only be created once data produced by other resources exists, so a new
+environment is set up with **two deploys**, with job runs in between. The dependencies are:
 
 ```
-Kaggle archive.zip in a volume
-  -> unzip_dataset   extract the CSV to the volume's historical/ folder (skipped if already extracted)
-  -> load_data       pipeline update: loads the history once (bronze -> silver -> gold)
-  -> train           train on the historical gold features, register a model version, set @champion
-  -> serve           deploy that version to a Model Serving endpoint
-  -> simulate/score  generate transactions, pipeline ingests and scores them (gold_scored_transactions)
+Deploy 1 (no data needed)
+  pipeline, UC registered model, MLflow experiment, fraud_model_training job,
+  fraud_stream_simulation job, Lakebase project -> branch -> endpoint
+        |
+        v
+Run fraud_model_training
+  unzip_dataset   extract archive.zip to <volume>/historical/ (skipped if already extracted)
+  load_data       pipeline update: loads the history once (bronze -> silver -> gold)
+  train           train on the historical gold features, register a model version, set @champion
+  serve           deploy that version to the fraud-detection-<target> serving endpoint
+        |
+        v
+Run fraud_stream_simulation
+  simulate_stream   write transactions to <volume>/simulated/ (samples accounts from silver)
+  ingest_and_score  pipeline update: creates gold_scored_transactions (needs @champion)
+        |
+        v
+Deploy 2
+  Genie agent    needs all five gold_* tables, including gold_scored_transactions
+    -> app       needs the Genie agent, the simulation job, the SQL warehouse and the Lakebase branch
+      -> job permission for the app's service principal (CAN_MANAGE_RUN on fraud_stream_simulation)
+        |
+        v
+Start the app
 ```
 
 Unzip, load, train and serve are a single job (`fraud_model_training`); simulate/score is the
-`fraud_stream_simulation` job.
-All jobs are manually triggered (no schedules).
+`fraud_stream_simulation` job. All jobs are manually triggered (no schedules).
+
+Every `databricks bundle deploy` tries to create all resources; there is no option to deploy only some.
+In practice, on the first deploy the Genie agent cannot be created because its tables don't exist yet,
+so the deploy reports an error for it and for the resources that depend on it (the app and the app's
+job permission), while the resources that don't depend on it are created. Those are all the job runs need.
+The second deploy, after the job runs, creates the remaining resources. Later deploys update
+everything in one pass.
 
 ### Prerequisites
 
@@ -106,11 +131,16 @@ All jobs are manually triggered (no schedules).
 
 Run from the bundle root (examples use `--target dev`; use `--target prod` for production).
 
-1. **Deploy** the bundle. This creates the pipeline, UC registered model,
-   MLflow experiment, both jobs, the Lakebase project, the Genie agent and the app. No data is
-   loaded and no model exists yet.
+1. **Deploy 1: create the resources that don't need data.**
     ```
     $ databricks bundle deploy --target dev
+    ```
+    This creates the pipeline, UC registered model, MLflow experiment, both jobs and the Lakebase
+    project, branch and endpoint. Expect errors for the Genie agent (its `gold_*` tables don't exist
+    yet), the app and the app's permission on the simulation job. Check that the other resources were
+    created before continuing:
+    ```
+    $ databricks bundle summary --target dev
     ```
 
 2. **Unzip and load the data, train and serve the model** (one job, ~20-30 minutes; the endpoint takes ~15).
@@ -128,12 +158,8 @@ Run from the bundle root (examples use `--target dev`; use `--target prod` for p
     * `deploy_serving` creates (first run) or updates the `fraud-detection-<target>` endpoint with that
       exact version, waits until it is ready and sends a test request.
 
-3. **Start the app** (optional, for the analyst console).
-    ```
-    $ databricks bundle run fraud_analyst_hub --target dev
-    ```
-
-4. **Simulate and score transactions** (~4 minutes; repeat as often as you like).
+3. **Simulate and score transactions** (~4 minutes). This first run creates `gold_scored_transactions`,
+   the last table the Genie agent needs.
     ```
     $ databricks bundle run fraud_stream_simulation --target dev
     ```
@@ -141,6 +167,21 @@ Run from the bundle root (examples use `--target dev`; use `--target prod` for p
     destination accounts from the historical silver data loaded in step 2. `ingest_and_score` runs the
     pipeline, which ingests them and, now that `@champion` exists, creates/updates
     `gold_scored_transactions` with the model's fraud scores.
+
+4. **Deploy 2: create the Genie agent, the app and the app's job permission.**
+    ```
+    $ databricks bundle deploy --target dev
+    ```
+    All five `gold_*` tables now exist, so the Genie agent is created; then the app, which is bound to
+    the Genie agent, the simulation job, the SQL warehouse and the Lakebase branch; then the
+    `CAN_MANAGE_RUN` grant on the simulation job for the app's service principal. This deploy should
+    finish without errors.
+
+5. **Start the app** (optional, for the analyst console).
+    ```
+    $ databricks bundle run fraud_analyst_hub --target dev
+    ```
+    From here on, re-run step 3 (from the CLI or from the app) as often as you like.
 
 ### Retraining
 
@@ -150,8 +191,12 @@ transactions with it. Rows already in `gold_scored_transactions` keep the `model
 
 Notes:
 * A full refresh of the pipeline reloads the whole Kaggle history; avoid it unless you want that.
-* Running step 4 before step 2 fails: there is no historical data to sample from. If transactions are
-  simulated before a model exists, they are scored once `gold_scored_transactions` is first created.
+* The order matters: step 3 before step 2 fails (no historical data to sample from, and no `@champion`
+  model, so `gold_scored_transactions` is not created); step 4 before step 3 fails again on the Genie
+  agent.
+* Once all resources exist, a single `databricks bundle deploy` applies any change. The two-deploy
+  sequence is only needed for a new environment, or for a new `catalog`/`schema` in a target, since
+  that points every resource at empty tables.
 
 
 ## Getting started
