@@ -18,7 +18,8 @@ resources:
           - scikit-learn==1.7.2
       # Read by the transformation code via spark.conf.get(...)
       configuration:
-        fraud.historical_data_path: ${var.historical_data_path}
+        # Extracted by the unzip_dataset task of the fraud_model_training job
+        fraud.historical_data_path: /Volumes/${var.source_catalog}/${var.source_schema}/${var.source_volume}/raw/
         fraud.landing_path: /Volumes/${resources.volumes.landing.catalog_name}/${resources.volumes.landing.schema_name}/${resources.volumes.landing.name}/incoming/
         # Scoring model: the bundle-managed model at @<model_alias> (set by the fraud_model_training job);
         # falls back to var.fallback_model_uri (if set) until that alias exists; with neither, the

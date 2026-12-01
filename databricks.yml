@@ -18,9 +18,20 @@ variables:
   warehouse_id:
     description: SQL warehouse used by the Genie agent and the app
     default: 584807d7c4dcd9a3
-  historical_data_path:
-    description: Folder with the extracted Kaggle PaySim CSV (read once by the pipeline)
-    default: /Volumes/fe_bar/financial_fraud_detection_dataset/kaggle_dataset/raw/
+  # Kaggle PaySim source: archive.zip in /Volumes/<source_catalog>/<source_schema>/<source_volume>/.
+  # The unzip_dataset task extracts it to <source_volume>/raw/, which the pipeline reads once.
+  source_catalog:
+    description: Catalog of the volume holding the Kaggle archive.zip
+    default: fe_bar
+  source_schema:
+    description: Schema of the volume holding the Kaggle archive.zip
+    default: financial_fraud_detection_dataset
+  source_volume:
+    description: Volume holding the Kaggle archive.zip (CSV is extracted to its raw/ folder)
+    default: kaggle_dataset
+  source_archive_name:
+    description: Path of the Kaggle zip inside the source volume
+    default: archive.zip
   fallback_model_uri:
     description: >-
       Optional models:/<catalog.schema.model>/<version> URI used for scoring until the bundle-managed model

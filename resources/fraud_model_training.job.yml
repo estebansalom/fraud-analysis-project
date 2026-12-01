@@ -1,4 +1,6 @@
 # Manually triggered (no schedule). Run this first in a new environment (see README):
+# 0. unzip_dataset: extract the Kaggle archive.zip in the source volume to its raw/ folder
+#    (skipped when already extracted).
 # 1. load_data: pipeline update; the first run loads the Kaggle history once (bronze -> silver -> gold),
 #    later runs are incremental.
 # 2. train_and_register: train on the historical gold features, register a new version of the
@@ -32,7 +34,19 @@ resources:
         - name: scale_to_zero_enabled
           default: "true"
       tasks:
+        - task_key: unzip_dataset
+          notebook_task:
+            notebook_path: ../src/notebooks/unzip_kaggle_dataset.ipynb
+            # Task parameters (distinct from the job-level catalog/schema of the bundle schema)
+            base_parameters:
+              source_catalog: ${var.source_catalog}
+              source_schema: ${var.source_schema}
+              source_volume: ${var.source_volume}
+              archive_name: ${var.source_archive_name}
+              output_dir: raw
         - task_key: load_data
+          depends_on:
+            - task_key: unzip_dataset
           pipeline_task:
             pipeline_id: ${resources.pipelines.fraud_detection_pipeline.id}
         - task_key: train_and_register
