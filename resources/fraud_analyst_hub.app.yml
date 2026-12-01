@@ -1,0 +1,26 @@
+resources:
+  apps:
+    fraud_analyst_hub:
+      name: ${var.app_name}
+      description: Fraud analyst console - live scoring, review queue, Genie assistant and simulation trigger
+      source_code_path: ../src/app
+      # Every dependency is a bundle reference; app.yaml reads them with valueFrom.
+      resources:
+        - name: sql-warehouse
+          sql_warehouse:
+            id: ${var.warehouse_id}
+            permission: CAN_USE
+        - name: job
+          job:
+            id: ${resources.jobs.fraud_stream_simulation.id}
+            permission: CAN_MANAGE_RUN
+        - name: genie-space
+          genie_space:
+            name: ${resources.genie_spaces.fraud_genie.title}
+            space_id: ${resources.genie_spaces.fraud_genie.id}
+            permission: CAN_RUN
+        - name: postgres
+          postgres:
+            branch: ${resources.postgres_branches.fraud_main.id}
+            database: ${resources.postgres_branches.fraud_main.id}/databases/databricks-postgres
+            permission: CAN_CONNECT_AND_CREATE

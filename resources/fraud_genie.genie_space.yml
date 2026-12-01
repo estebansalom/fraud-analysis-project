@@ -1,0 +1,130 @@
+# Genie agent over the gold tables published by the pipeline. Table identifiers follow the
+# bundle's catalog/schema, so each target gets an agent pointing at its own tables.
+resources:
+  genie_spaces:
+    fraud_genie:
+      title: Gold Transaction Risk and Fraud Analysis Agent
+      description: Ask questions about scored transactions, fraud trends, suspicious transactions and mule-account risk.
+      warehouse_id: ${var.warehouse_id}
+      serialized_space: |
+        {
+          "version": 2,
+          "data_sources": {
+            "tables": [
+              {
+                "identifier": "${var.catalog}.${resources.schemas.fraud_schema.name}.gold_destination_account_risk",
+                "column_configs": [
+                  {"column_name": "dest_account_id", "enable_format_assistance": true},
+                  {"column_name": "dest_account_type", "enable_format_assistance": true, "enable_entity_matching": true},
+                  {"column_name": "distinct_sender_count", "enable_format_assistance": true},
+                  {"column_name": "first_step", "enable_format_assistance": true},
+                  {"column_name": "fraud_amount", "enable_format_assistance": true},
+                  {"column_name": "fraud_rate", "enable_format_assistance": true},
+                  {"column_name": "fraud_txn_count", "enable_format_assistance": true},
+                  {"column_name": "has_fraud_history", "enable_format_assistance": true},
+                  {"column_name": "high_risk_type_txn_count", "enable_format_assistance": true},
+                  {"column_name": "inbound_amount", "enable_format_assistance": true},
+                  {"column_name": "inbound_txn_count", "enable_format_assistance": true},
+                  {"column_name": "last_step", "enable_format_assistance": true},
+                  {"column_name": "max_inbound_amount", "enable_format_assistance": true}
+                ]
+              },
+              {
+                "identifier": "${var.catalog}.${resources.schemas.fraud_schema.name}.gold_fraud_features",
+                "column_configs": [
+                  {"column_name": "amount", "enable_format_assistance": true},
+                  {"column_name": "amount_to_orig_balance_ratio", "enable_format_assistance": true},
+                  {"column_name": "dest_account_id", "enable_format_assistance": true},
+                  {"column_name": "dest_account_type", "enable_format_assistance": true, "enable_entity_matching": true},
+                  {"column_name": "dest_balance_after", "enable_format_assistance": true},
+                  {"column_name": "dest_balance_before", "enable_format_assistance": true},
+                  {"column_name": "dest_balance_error", "enable_format_assistance": true},
+                  {"column_name": "dest_distinct_sender_count", "enable_format_assistance": true},
+                  {"column_name": "dest_inbound_txn_count", "enable_format_assistance": true},
+                  {"column_name": "event_day", "enable_format_assistance": true},
+                  {"column_name": "hour_of_day", "enable_format_assistance": true},
+                  {"column_name": "is_dest_balance_unchanged", "enable_format_assistance": true},
+                  {"column_name": "is_flagged_fraud", "enable_format_assistance": true},
+                  {"column_name": "is_fraud", "enable_format_assistance": true},
+                  {"column_name": "is_high_risk_type", "enable_format_assistance": true},
+                  {"column_name": "is_large_amount", "enable_format_assistance": true},
+                  {"column_name": "is_night_transaction", "enable_format_assistance": true},
+                  {"column_name": "is_orig_account_emptied", "enable_format_assistance": true},
+                  {"column_name": "is_orig_balance_consistent", "enable_format_assistance": true},
+                  {"column_name": "orig_account_id", "enable_format_assistance": true},
+                  {"column_name": "orig_balance_after", "enable_format_assistance": true},
+                  {"column_name": "orig_balance_before", "enable_format_assistance": true},
+                  {"column_name": "orig_balance_error", "enable_format_assistance": true},
+                  {"column_name": "risk_level", "enable_format_assistance": true, "enable_entity_matching": true},
+                  {"column_name": "risk_score", "enable_format_assistance": true},
+                  {"column_name": "source_system", "enable_format_assistance": true, "enable_entity_matching": true},
+                  {"column_name": "step", "enable_format_assistance": true},
+                  {"column_name": "transaction_id", "enable_format_assistance": true},
+                  {"column_name": "transaction_type", "enable_format_assistance": true, "enable_entity_matching": true}
+                ]
+              },
+              {
+                "identifier": "${var.catalog}.${resources.schemas.fraud_schema.name}.gold_fraud_summary",
+                "column_configs": [
+                  {"column_name": "event_day", "enable_format_assistance": true},
+                  {"column_name": "fraud_amount", "enable_format_assistance": true},
+                  {"column_name": "fraud_count", "enable_format_assistance": true},
+                  {"column_name": "fraud_rate", "enable_format_assistance": true},
+                  {"column_name": "hour_of_day", "enable_format_assistance": true},
+                  {"column_name": "legacy_flagged_count", "enable_format_assistance": true},
+                  {"column_name": "legacy_flagged_fraud_count", "enable_format_assistance": true},
+                  {"column_name": "rule_alert_count", "enable_format_assistance": true},
+                  {"column_name": "rule_alert_fraud_count", "enable_format_assistance": true},
+                  {"column_name": "total_amount", "enable_format_assistance": true},
+                  {"column_name": "transaction_type", "enable_format_assistance": true, "enable_entity_matching": true},
+                  {"column_name": "txn_count", "enable_format_assistance": true}
+                ]
+              },
+              {
+                "identifier": "${var.catalog}.${resources.schemas.fraud_schema.name}.gold_scored_transactions",
+                "column_configs": [
+                  {"column_name": "amount", "enable_format_assistance": true},
+                  {"column_name": "dest_account_id", "enable_format_assistance": true},
+                  {"column_name": "dest_account_type", "enable_format_assistance": true, "enable_entity_matching": true},
+                  {"column_name": "dest_balance_after", "enable_format_assistance": true},
+                  {"column_name": "dest_balance_before", "enable_format_assistance": true},
+                  {"column_name": "dest_prior_txn_count", "enable_format_assistance": true},
+                  {"column_name": "event_day", "enable_format_assistance": true},
+                  {"column_name": "fraud_score", "enable_format_assistance": true},
+                  {"column_name": "hour_of_day", "enable_format_assistance": true},
+                  {"column_name": "is_fraud", "enable_format_assistance": true},
+                  {"column_name": "model_uri", "enable_format_assistance": true, "enable_entity_matching": true},
+                  {"column_name": "orig_account_id", "enable_format_assistance": true},
+                  {"column_name": "orig_balance_after", "enable_format_assistance": true},
+                  {"column_name": "orig_balance_before", "enable_format_assistance": true},
+                  {"column_name": "predicted_fraud", "enable_format_assistance": true},
+                  {"column_name": "scored_at", "enable_format_assistance": true},
+                  {"column_name": "source_file", "enable_format_assistance": true, "enable_entity_matching": true},
+                  {"column_name": "step", "enable_format_assistance": true},
+                  {"column_name": "transaction_id", "enable_format_assistance": true},
+                  {"column_name": "transaction_type", "enable_format_assistance": true, "enable_entity_matching": true}
+                ]
+              },
+              {
+                "identifier": "${var.catalog}.${resources.schemas.fraud_schema.name}.gold_suspicious_transactions",
+                "column_configs": [
+                  {"column_name": "amount", "enable_format_assistance": true},
+                  {"column_name": "dest_account_id", "enable_format_assistance": true},
+                  {"column_name": "dest_fraud_txn_count", "enable_format_assistance": true},
+                  {"column_name": "dest_has_fraud_history", "enable_format_assistance": true},
+                  {"column_name": "event_day", "enable_format_assistance": true},
+                  {"column_name": "hour_of_day", "enable_format_assistance": true},
+                  {"column_name": "is_flagged_fraud", "enable_format_assistance": true},
+                  {"column_name": "is_fraud", "enable_format_assistance": true},
+                  {"column_name": "orig_account_id", "enable_format_assistance": true},
+                  {"column_name": "risk_level", "enable_format_assistance": true, "enable_entity_matching": true},
+                  {"column_name": "risk_score", "enable_format_assistance": true},
+                  {"column_name": "step", "enable_format_assistance": true},
+                  {"column_name": "transaction_id", "enable_format_assistance": true},
+                  {"column_name": "transaction_type", "enable_format_assistance": true, "enable_entity_matching": true},
+                  {"column_name": "triggered_rules"}
+                ]
+              }
+            ]
+          }
+        }

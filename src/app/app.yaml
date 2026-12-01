@@ -1,0 +1,16 @@
+command: ['pnpm', 'run', 'start']
+health_check:
+  path: /health
+user_api_scopes:
+  - sql
+  - genie
+env:
+  # Resolved from the app resources declared in resources/fraud_analyst_hub.app.yml
+  - name: DATABRICKS_WAREHOUSE_ID
+    valueFrom: sql-warehouse
+  - name: DATABRICKS_JOB_ID
+    valueFrom: job
+  - name: DATABRICKS_GENIE_SPACE_ID
+    valueFrom: genie-space
+  - name: LAKEBASE_ENDPOINT
+    valueFrom: postgres

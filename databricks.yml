@@ -1,0 +1,63 @@
+# This is a Declarative Automation Bundle definition for fraud_detection.
+# See https://docs.databricks.com/dev-tools/bundles/index.html for documentation.
+bundle:
+  name: fraud_detection
+  uuid: f89baed7-fe01-494d-918d-98e1f1d35aad
+  # genie_spaces require the direct deployment engine
+  engine: direct
+
+include:
+  - resources/*.yml
+
+# Variable declarations. These variables are assigned in the dev/prod targets below.
+variables:
+  catalog:
+    description: Unity Catalog catalog that holds the fraud schema, tables and landing volume
+  schema:
+    description: Schema created by this bundle for the pipeline tables and landing volume
+  warehouse_id:
+    description: SQL warehouse used by the Genie agent and the app
+    default: 584807d7c4dcd9a3
+  historical_data_path:
+    description: Folder with the extracted Kaggle PaySim CSV (read once by the pipeline)
+    default: /Volumes/fe_bar/financial_fraud_detection_dataset/kaggle_dataset/raw/
+  model_name:
+    description: Fully qualified UC name of the registered fraud model
+    default: fe_bar.default.fraud_detection_model
+  model_version:
+    description: Version of the fraud model used for scoring
+    default: "1"
+  app_name:
+    description: Databricks App name (lowercase letters, digits, hyphens; max 30 chars)
+    default: fraud-hub-${workspace.current_user.domain_friendly_name}
+  lakebase_project_id:
+    description: Lakebase Postgres project id
+    default: fraud-hub-${workspace.current_user.domain_friendly_name}
+
+targets:
+  dev:
+    # The default target uses 'mode: development' to create a development copy.
+    # - Deployed resources get prefixed with '[dev my_user_name]'
+    # - Any job schedules and triggers are paused by default.
+    # See also https://docs.databricks.com/dev-tools/bundles/deployment-modes.html.
+    mode: development
+    default: true
+    workspace:
+      host: https://adb-7405618997967433.13.azuredatabricks.net
+    variables:
+      catalog: fe_bar
+      schema: fraud_dev_${workspace.current_user.short_name}
+  prod:
+    mode: production
+    workspace:
+      host: https://adb-7405618997967433.13.azuredatabricks.net
+      # We explicitly deploy to /Workspace/Users/esteban.salom@databricks.com to make sure we only have a single copy.
+      root_path: /Workspace/Users/esteban.salom@databricks.com/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: fe_bar
+      schema: fraud_detection
+      app_name: fraud-analyst-hub-prod
+      lakebase_project_id: fraud-analyst-hub-prod
+    permissions:
+      - user_name: esteban.salom@databricks.com
+        level: CAN_MANAGE

@@ -1,0 +1,23 @@
+# Lakebase Postgres (Autoscaling) backing the analyst app's review tables (fraud_review.*).
+# The app creates its schema/tables on startup.
+resources:
+  postgres_projects:
+    fraud_lakebase:
+      project_id: ${var.lakebase_project_id}
+      display_name: ${var.lakebase_project_id}
+      pg_version: 17
+      history_retention_duration: 604800s
+
+  postgres_branches:
+    fraud_main:
+      parent: ${resources.postgres_projects.fraud_lakebase.id}
+      branch_id: main
+      no_expiry: true
+
+  postgres_endpoints:
+    fraud_primary:
+      parent: ${resources.postgres_branches.fraud_main.id}
+      endpoint_id: primary
+      endpoint_type: ENDPOINT_TYPE_READ_WRITE
+      autoscaling_limit_min_cu: 1
+      autoscaling_limit_max_cu: 1

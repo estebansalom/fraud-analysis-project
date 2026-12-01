@@ -1,0 +1,145 @@
+@import "@databricks/appkit-ui/styles.css";
+
+:root {
+  --radius: 0.5rem;
+  --background: hsl(210 40% 98%);
+  --foreground: hsl(222 47% 11%);
+  --card: hsl(0 0% 100%);
+  --card-foreground: hsl(222 47% 11%);
+  --popover: hsl(0 0% 100%);
+  --popover-foreground: hsl(222 47% 11%);
+  --primary: hsl(222 74% 46%);
+  --primary-foreground: hsl(0 0% 100%);
+  --secondary: hsl(210 40% 94%);
+  --secondary-foreground: hsl(222 47% 20%);
+  --muted: hsl(210 40% 96%);
+  --muted-foreground: hsl(215 16% 40%);
+  --accent: hsl(210 40% 93%);
+  --accent-foreground: hsl(222 47% 20%);
+  --destructive: hsl(0 72% 46%);
+  --destructive-foreground: hsl(0 0% 100%);
+  --success: hsl(152 58% 35%);
+  --success-foreground: hsl(0 0% 100%);
+  --warning: hsl(33 92% 45%);
+  --warning-foreground: hsl(30 50% 10%);
+  --border: hsl(214 25% 87%);
+  --input: hsl(214 25% 85%);
+  --ring: hsl(222 74% 46%);
+
+  --chart-cat-1: hsl(222, 74%, 50%);
+  --chart-cat-2: hsl(152, 55%, 40%);
+  --chart-cat-3: hsl(33, 92%, 48%);
+  --chart-cat-4: hsl(0, 72%, 52%);
+  --chart-cat-5: hsl(262, 58%, 58%);
+  --chart-cat-6: hsl(190, 70%, 40%);
+  --chart-cat-7: hsl(322, 58%, 52%);
+  --chart-cat-8: hsl(48, 88%, 48%);
+  --chart-seq-1: hsl(214, 60%, 92%);
+  --chart-seq-2: hsl(216, 66%, 82%);
+  --chart-seq-3: hsl(218, 70%, 70%);
+  --chart-seq-4: hsl(220, 72%, 58%);
+  --chart-seq-5: hsl(222, 74%, 46%);
+  --chart-seq-6: hsl(224, 76%, 38%);
+  --chart-seq-7: hsl(226, 78%, 30%);
+  --chart-seq-8: hsl(228, 80%, 22%);
+  --chart-grid: hsl(214, 25%, 90%);
+  --chart-axis-label: hsl(215, 16%, 40%);
+}
+
+@keyframes stream-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-stream-in {
+  animation: stream-in 0.32s ease-out;
+}
+@keyframes flag-flash {
+  0% {
+    box-shadow: 0 0 0 0 hsl(0 72% 52% / 0.55);
+  }
+  40% {
+    box-shadow: 0 0 0 4px hsl(0 72% 52% / 0.35);
+  }
+  100% {
+    box-shadow: 0 0 0 0 hsl(0 72% 52% / 0);
+  }
+}
+.animate-flag-flash {
+  animation:
+    stream-in 0.32s ease-out,
+    flag-flash 1.1s ease-out;
+}
+@keyframes live-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+.animate-live-pulse {
+  animation: live-pulse 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-stream-in,
+  .animate-live-pulse,
+  .animate-flag-flash {
+    animation: none;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: hsl(222 47% 8%);
+    --foreground: hsl(210 40% 96%);
+    --card: hsl(222 44% 12%);
+    --card-foreground: hsl(210 40% 96%);
+    --popover: hsl(222 44% 12%);
+    --popover-foreground: hsl(210 40% 96%);
+    --primary: hsl(217 91% 62%);
+    --primary-foreground: hsl(222 47% 10%);
+    --secondary: hsl(217 33% 20%);
+    --secondary-foreground: hsl(210 40% 96%);
+    --muted: hsl(217 33% 16%);
+    --muted-foreground: hsl(215 20% 68%);
+    --accent: hsl(217 33% 22%);
+    --accent-foreground: hsl(210 40% 96%);
+    --destructive: hsl(0 74% 60%);
+    --destructive-foreground: hsl(0 0% 100%);
+    --success: hsl(152 52% 48%);
+    --success-foreground: hsl(150 40% 8%);
+    --warning: hsl(35 92% 58%);
+    --warning-foreground: hsl(30 50% 10%);
+    --border: hsl(217 33% 22%);
+    --input: hsl(217 33% 24%);
+    --ring: hsl(217 91% 62%);
+
+    --chart-cat-1: hsl(217, 91%, 64%);
+    --chart-cat-2: hsl(152, 52%, 52%);
+    --chart-cat-3: hsl(35, 92%, 60%);
+    --chart-cat-4: hsl(0, 74%, 62%);
+    --chart-cat-5: hsl(262, 70%, 70%);
+    --chart-cat-6: hsl(190, 75%, 55%);
+    --chart-cat-7: hsl(322, 65%, 65%);
+    --chart-cat-8: hsl(48, 90%, 60%);
+    --chart-seq-1: hsl(222, 40%, 22%);
+    --chart-seq-2: hsl(221, 48%, 30%);
+    --chart-seq-3: hsl(220, 56%, 38%);
+    --chart-seq-4: hsl(219, 64%, 46%);
+    --chart-seq-5: hsl(218, 72%, 54%);
+    --chart-seq-6: hsl(217, 84%, 62%);
+    --chart-seq-7: hsl(216, 90%, 72%);
+    --chart-seq-8: hsl(214, 94%, 82%);
+    --chart-grid: hsl(217, 33%, 22%);
+    --chart-axis-label: hsl(215, 20%, 68%);
+  }
+}

@@ -1,0 +1,23 @@
+resources:
+  pipelines:
+    fraud_detection_pipeline:
+      name: Fraud_Detection_Pipeline
+      catalog: ${resources.schemas.fraud_schema.catalog_name}
+      schema: ${resources.schemas.fraud_schema.name}
+      serverless: true
+      photon: true
+      channel: CURRENT
+      continuous: false
+      root_path: ../src/pipeline
+      libraries:
+        - glob:
+            include: ../src/pipeline/transformations/**
+      environment:
+        dependencies:
+          - mlflow
+          - scikit-learn==1.7.2
+      # Read by the transformation code via spark.conf.get(...)
+      configuration:
+        fraud.historical_data_path: ${var.historical_data_path}
+        fraud.landing_path: /Volumes/${resources.volumes.landing.catalog_name}/${resources.volumes.landing.schema_name}/${resources.volumes.landing.name}/incoming/
+        fraud.model_uri: models:/${var.model_name}/${var.model_version}
