@@ -9,7 +9,7 @@ SELECT
 -- :catalog / :schema come from the app's FRAUD_CATALOG / FRAUD_SCHEMA (set by the bundle); the
 -- sample values are only used by type generation.
 -- @param catalog STRING = fe_bar
--- @param schema STRING = default
+-- @param schema STRING = financial_fraud_detection_dataset
 FROM IDENTIFIER(:catalog || '.' || :schema || '.gold_fraud_summary')
 GROUP BY event_day
 ORDER BY event_day
