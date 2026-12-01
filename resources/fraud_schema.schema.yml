@@ -1,7 +1,0 @@
-# Target schema for all pipeline tables and the landing volume.
-resources:
-  schemas:
-    fraud_schema:
-      catalog_name: ${var.catalog}
-      name: ${var.schema}
-      comment: Fraud detection medallion tables (bronze/silver/gold) managed by the fraud_detection bundle

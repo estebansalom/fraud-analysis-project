@@ -16,9 +16,9 @@ resources:
         enabled: true
       parameters:
         - name: catalog
-          default: ${resources.schemas.fraud_schema.catalog_name}
+          default: ${var.catalog}
         - name: schema
-          default: ${resources.schemas.fraud_schema.name}
+          default: ${var.schema}
         - name: landing_path
           default: /Volumes/${resources.volumes.landing.catalog_name}/${resources.volumes.landing.schema_name}/${resources.volumes.landing.name}/incoming
       tasks:

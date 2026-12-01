@@ -2,4 +2,4 @@
 resources:
   experiments:
     fraud_model_experiment:
-      name: /Users/${workspace.current_user.userName}/${bundle.name}_${bundle.target}_fraud_model_experiment
+      name: /Shared/${bundle.name}_${bundle.target}_fraud_model_experiment

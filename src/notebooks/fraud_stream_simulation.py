@@ -23,7 +23,7 @@ START_STEP = 745           # first hour after the historical data (steps 1-743);
 
 # Supplied as job parameters by the bundle (resources/fraud_stream_simulation.job.yml)
 dbutils.widgets.text("catalog", "fe_bar")
-dbutils.widgets.text("schema", "default")
+dbutils.widgets.text("schema", "financial_fraud_detection_dataset")
 dbutils.widgets.text("landing_path", "")
 CATALOG = dbutils.widgets.get("catalog")
 SCHEMA = dbutils.widgets.get("schema")

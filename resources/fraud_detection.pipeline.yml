@@ -2,8 +2,8 @@ resources:
   pipelines:
     fraud_detection_pipeline:
       name: Fraud_Detection_Pipeline
-      catalog: ${resources.schemas.fraud_schema.catalog_name}
-      schema: ${resources.schemas.fraud_schema.name}
+      catalog: ${var.catalog}
+      schema: ${var.schema}
       serverless: true
       photon: true
       channel: CURRENT
@@ -19,11 +19,9 @@ resources:
       # Read by the transformation code via spark.conf.get(...)
       configuration:
         # Extracted by the unzip_dataset task of the fraud_model_training job
-        fraud.historical_data_path: /Volumes/${var.source_catalog}/${var.source_schema}/${var.source_volume}/raw/
+        fraud.historical_data_path: /Volumes/${var.catalog}/${var.schema}/kaggle_dataset/raw/
         fraud.landing_path: /Volumes/${resources.volumes.landing.catalog_name}/${resources.volumes.landing.schema_name}/${resources.volumes.landing.name}/incoming/
-        # Scoring model: the bundle-managed model at @<model_alias> (set by the fraud_model_training job);
-        # falls back to var.fallback_model_uri (if set) until that alias exists; with neither, the
-        # gold_scored_transactions table is not defined yet (initial data load in a new environment).
+        # Scoring model: the bundle-managed model at @champion (set by the fraud_model_training job).
+        # Until that alias exists, gold_scored_transactions is not defined (initial load in a new environment).
         fraud.model_name: ${resources.registered_models.fraud_model.catalog_name}.${resources.registered_models.fraud_model.schema_name}.${resources.registered_models.fraud_model.name}
-        fraud.model_alias: ${var.model_alias}
-        fraud.fallback_model_uri: ${var.fallback_model_uri}
+        fraud.model_alias: champion

@@ -3,8 +3,8 @@
 resources:
   volumes:
     landing:
-      catalog_name: ${resources.schemas.fraud_schema.catalog_name}
-      schema_name: ${resources.schemas.fraud_schema.name}
+      catalog_name: ${var.catalog}
+      schema_name: ${var.schema}
       name: landing
       volume_type: MANAGED
       comment: Simulated transaction CSV micro-batches (incoming/) picked up by the pipeline

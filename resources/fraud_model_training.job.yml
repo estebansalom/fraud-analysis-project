@@ -1,5 +1,5 @@
 # Manually triggered (no schedule). Run this first in a new environment (see README):
-# 0. unzip_dataset: extract the Kaggle archive.zip in the source volume to its raw/ folder
+# 0. unzip_dataset: extract the Kaggle archive.zip in /Volumes/<catalog>/<schema>/kaggle_dataset to its raw/ folder
 #    (skipped when already extracted).
 # 1. load_data: pipeline update; the first run loads the Kaggle history once (bronze -> silver -> gold),
 #    later runs are incremental.
@@ -16,17 +16,17 @@ resources:
         enabled: true
       parameters:
         - name: catalog
-          default: ${resources.schemas.fraud_schema.catalog_name}
+          default: ${var.catalog}
         - name: schema
-          default: ${resources.schemas.fraud_schema.name}
+          default: ${var.schema}
         - name: model_name
           default: ${resources.registered_models.fraud_model.catalog_name}.${resources.registered_models.fraud_model.schema_name}.${resources.registered_models.fraud_model.name}
         - name: model_alias
-          default: ${var.model_alias}
+          default: champion
         - name: experiment_name
           default: ${resources.experiments.fraud_model_experiment.name}
         - name: endpoint_name
-          default: ${var.serving_endpoint_name}
+          default: fraud-detection-${bundle.target}
         - name: workload_type
           default: CPU
         - name: workload_size
@@ -37,12 +37,10 @@ resources:
         - task_key: unzip_dataset
           notebook_task:
             notebook_path: ../src/notebooks/unzip_kaggle_dataset.ipynb
-            # Task parameters (distinct from the job-level catalog/schema of the bundle schema)
+            # Reads the job-level catalog/schema; the archive lives in the kaggle_dataset volume
             base_parameters:
-              source_catalog: ${var.source_catalog}
-              source_schema: ${var.source_schema}
-              source_volume: ${var.source_volume}
-              archive_name: ${var.source_archive_name}
+              volume: kaggle_dataset
+              archive_name: archive.zip
               output_dir: raw
         - task_key: load_data
           depends_on:

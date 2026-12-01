@@ -1,7 +1,7 @@
 resources:
   apps:
     fraud_analyst_hub:
-      name: ${var.app_name}
+      name: fraud-analyst-hub-${bundle.target}
       description: Fraud analyst console - live scoring, review queue, Genie assistant and simulation trigger
       source_code_path: ../src/app
       # Runtime env. This overrides the env in src/app/app.yaml, so it repeats the valueFrom entries
@@ -17,9 +17,9 @@ resources:
           - name: LAKEBASE_ENDPOINT
             value_from: postgres
           - name: FRAUD_CATALOG
-            value: ${resources.schemas.fraud_schema.catalog_name}
+            value: ${var.catalog}
           - name: FRAUD_SCHEMA
-            value: ${resources.schemas.fraud_schema.name}
+            value: ${var.schema}
       # Every dependency is a bundle reference; app.yaml reads them with valueFrom.
       resources:
         - name: sql-warehouse

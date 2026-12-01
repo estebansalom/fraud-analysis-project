@@ -9,47 +9,19 @@ bundle:
 include:
   - resources/*.yml
 
-# Variable declarations. These variables are assigned in the dev/prod targets below.
+# The only variables. Every resource reads and writes in ${var.catalog}.${var.schema}:
+# the Kaggle archive (volume kaggle_dataset), the landing volume, the pipeline tables and the model.
+# Workspace-global names (app, Lakebase project, serving endpoint) are suffixed with ${bundle.target}.
 variables:
   catalog:
-    description: Unity Catalog catalog that holds the fraud schema, tables and landing volume
+    description: Unity Catalog catalog used by every resource in the bundle
+    default: fe_bar
   schema:
-    description: Schema created by this bundle for the pipeline tables and landing volume
+    description: Schema used by every resource (holds the kaggle_dataset volume, the landing volume, the pipeline tables and the model)
+    default: financial_fraud_detection_dataset
   warehouse_id:
     description: SQL warehouse used by the Genie agent and the app
     default: 584807d7c4dcd9a3
-  # Kaggle PaySim source: archive.zip in /Volumes/<source_catalog>/<source_schema>/<source_volume>/.
-  # The unzip_dataset task extracts it to <source_volume>/raw/, which the pipeline reads once.
-  source_catalog:
-    description: Catalog of the volume holding the Kaggle archive.zip
-    default: fe_bar
-  source_schema:
-    description: Schema of the volume holding the Kaggle archive.zip
-    default: financial_fraud_detection_dataset
-  source_volume:
-    description: Volume holding the Kaggle archive.zip (CSV is extracted to its raw/ folder)
-    default: kaggle_dataset
-  source_archive_name:
-    description: Path of the Kaggle zip inside the source volume
-    default: archive.zip
-  fallback_model_uri:
-    description: >-
-      Optional models:/<catalog.schema.model>/<version> URI used for scoring until the bundle-managed model
-      (resources.registered_models.fraud_model) has a version with the model_alias alias. Empty (default):
-      gold_scored_transactions is only created after the fraud_model_training job has run.
-    default: ""
-  model_alias:
-    description: Alias set by the training job on the bundle-managed model; the pipeline scores with models:/<bundle model>@<alias>
-    default: champion
-  serving_endpoint_name:
-    description: Model Serving endpoint for the fraud model (workspace-global; namespaced per developer in dev)
-    default: fraud-detection-${workspace.current_user.domain_friendly_name}
-  app_name:
-    description: Databricks App name (lowercase letters, digits, hyphens; max 30 chars)
-    default: fraud-hub-${workspace.current_user.domain_friendly_name}
-  lakebase_project_id:
-    description: Lakebase Postgres project id
-    default: fraud-hub-${workspace.current_user.domain_friendly_name}
 
 targets:
   dev:
@@ -61,21 +33,12 @@ targets:
     default: true
     workspace:
       host: https://adb-7405618997967433.13.azuredatabricks.net
-    variables:
-      catalog: fe_bar
-      schema: fraud_dev_${workspace.current_user.short_name}
   prod:
     mode: production
     workspace:
       host: https://adb-7405618997967433.13.azuredatabricks.net
       # We explicitly deploy to /Workspace/Users/esteban.salom@databricks.com to make sure we only have a single copy.
       root_path: /Workspace/Users/esteban.salom@databricks.com/.bundle/${bundle.name}/${bundle.target}
-    variables:
-      catalog: fe_bar
-      schema: fraud_detection
-      app_name: fraud-analyst-hub-prod
-      serving_endpoint_name: fraud-detection-prod
-      lakebase_project_id: fraud-analyst-hub-prod
     permissions:
       - user_name: esteban.salom@databricks.com
         level: CAN_MANAGE

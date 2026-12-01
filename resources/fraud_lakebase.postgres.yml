@@ -3,8 +3,8 @@
 resources:
   postgres_projects:
     fraud_lakebase:
-      project_id: ${var.lakebase_project_id}
-      display_name: ${var.lakebase_project_id}
+      project_id: fraud-analyst-hub-${bundle.target}
+      display_name: fraud-analyst-hub-${bundle.target}
       pg_version: 17
       history_retention_duration: 604800s
 
