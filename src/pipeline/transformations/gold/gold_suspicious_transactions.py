@@ -7,7 +7,9 @@ from pyspark.sql import functions as F
     comment="Investigation queue: transactions scored HIGH or CRITICAL by the rule engine, enriched with the destination account's fraud history and the list of triggered rules.",
 )
 def gold_suspicious_transactions():
-    f = spark.read.table("gold_fraud_features").where("risk_level IN ('HIGH', 'CRITICAL')")
+    # Row-level risk comes from the incremental silver_transaction_features (no dependency on the
+    # gold_fraud_features join)
+    f = spark.read.table("silver_transaction_features").where("risk_level IN ('HIGH', 'CRITICAL')")
     d = spark.read.table("gold_destination_account_risk").select(
         "dest_account_id",
         F.col("fraud_txn_count").alias("dest_fraud_txn_count"),

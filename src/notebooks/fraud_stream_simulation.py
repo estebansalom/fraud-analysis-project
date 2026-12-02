@@ -7,12 +7,6 @@
 
 # COMMAND ----------
 
-# DBTITLE 1,Install libraries
-# MAGIC %pip install -q mlflow
-# MAGIC dbutils.library.restartPython()
-
-# COMMAND ----------
-
 # DBTITLE 1,Configuration
 import uuid
 
@@ -30,6 +24,8 @@ SCHEMA = dbutils.widgets.get("schema")
 VOLUME = dbutils.widgets.get("volume")
 
 HISTORY_TABLE = f"`{CATALOG}`.`{SCHEMA}`.silver_transactions"
+# Per-destination summary of the history (pipeline view silver_dest_history); much smaller to scan
+DEST_HISTORY_TABLE = f"`{CATALOG}`.`{SCHEMA}`.silver_dest_history"
 
 # simulated/ folder of the data volume (historical/ holds the Kaggle CSV), read by the pipeline's
 # bronze_simulated_stream flow
@@ -48,9 +44,16 @@ import pandas as pd
 
 rng = np.random.default_rng(SEED)
 
-# Real customer accounts as destinations, so they carry prior history for the model
-dest_pool = (spark.read.table(HISTORY_TABLE).where("dest_account_type = 'C' AND source_system = 'kaggle_historical'")
-             .select("dest_account_id").distinct().limit(20000).toPandas()["dest_account_id"].to_numpy())
+# Real customer accounts as destinations, so they carry prior history for the model.
+# Read from the small per-destination history view; fall back to scanning silver if the pipeline
+# has not created silver_dest_history yet (first run after upgrading the pipeline).
+if spark.catalog.tableExists(DEST_HISTORY_TABLE):
+    dest_source = spark.read.table(DEST_HISTORY_TABLE).where("dest_account_type = 'C'")
+else:
+    dest_source = (spark.read.table(HISTORY_TABLE)
+                   .where("dest_account_type = 'C' AND source_system = 'kaggle_historical'")
+                   .select("dest_account_id").distinct())
+dest_pool = dest_source.select("dest_account_id").limit(20000).toPandas()["dest_account_id"].to_numpy()
 
 def new_ids(prefix, n):
     return np.char.add(prefix, rng.integers(10**8, 2 * 10**9, n).astype(str))
@@ -116,8 +119,7 @@ display(pd.DataFrame({"batch": range(NUM_BATCHES), "rows": [len(b) for b in batc
 # COMMAND ----------
 
 # DBTITLE 1,Land micro-batches in the pipeline's landing zone
-import time
-
+# The pipeline only starts after this task, so files are landed back to back (no pacing needed)
 for i, batch in enumerate(batches):
     file_name = f"txn_{RUN_ID}_batch_{i:02d}.csv"
     path = f"{LANDING}/{file_name}"
@@ -125,6 +127,5 @@ for i, batch in enumerate(batches):
     batch.to_csv(tmp_path, index=False)
     dbutils.fs.mv(tmp_path, path)
     print(f"batch {i:02d}: landed {len(batch)} rows ({int(batch.isFraud.sum())} fraud) -> {file_name}")
-    time.sleep(1)
 
 print(f"Run {RUN_ID}: {len(sim):,} transactions landed. Run the Fraud_Detection_Pipeline to ingest and score them.")

@@ -7,7 +7,9 @@ from pyspark.sql import functions as F
     comment="Fraud KPIs by day, hour and transaction type: volumes, fraud counts/amounts, fraud rate and how many frauds the legacy isFlaggedFraud rule and the new risk_level rules catch.",
 )
 def gold_fraud_summary():
-    f = spark.read.table("gold_fraud_features")
+    # Every column used here is row-level, so it reads the append-only silver_transaction_features
+    # (incremental aggregate over new rows) instead of gold_fraud_features (recomputed join).
+    f = spark.read.table("silver_transaction_features")
     fraud = F.col("is_fraud") == 1
     alerted = F.col("risk_level").isin("HIGH", "CRITICAL")
     return (

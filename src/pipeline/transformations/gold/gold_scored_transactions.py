@@ -54,13 +54,10 @@ def gold_scored_transactions():
     mlflow.set_registry_uri("databricks-uc")
     predict = mlflow.pyfunc.spark_udf(spark, MODEL_URI, result_type="array<double>", env_manager="local")
 
-    # Destination context known before the simulation (static side of a stream-static join)
-    dest_history = (
-        spark.read.table("silver_transactions")
-        .where("source_system = 'kaggle_historical'")
-        .groupBy("dest_account_id")
-        .agg(F.count(F.lit(1)).alias("dest_prior_txn_count"),
-             F.sum("amount").cast("double").alias("dest_prior_amount"))
+    # Destination context known before the simulation (static side of a stream-static join),
+    # precomputed once from the history in silver_dest_history instead of aggregating it on every update
+    dest_history = spark.read.table("silver_dest_history").select(
+        "dest_account_id", "dest_prior_txn_count", "dest_prior_amount"
     )
 
     new_txns = (

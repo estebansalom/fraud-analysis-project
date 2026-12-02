@@ -25,6 +25,7 @@ The bundle has eight variables, declared in `databricks.yml`:
 
 All resources read and write in `<catalog>.<schema>`: the data volume `<volume>`, the pipeline tables, the `fraud_detection_model` UC model, the Genie agent's
 tables and the app's queries. There are no separate source/target variables and no user-specific values.
+In `development` mode the bundle prefixes the UC model name, e.g. `dev_<user>_fraud_detection_model`.
 
 **Set `catalog` and `schema` explicitly in every target.** The defaults are only a fallback; if two
 targets resolve to the same `<catalog>.<schema>`, their pipelines write to the same tables and conflict.
@@ -88,18 +89,20 @@ environment is set up with **two deploys**, with job runs in between. The depend
 ```
 Deploy 1 (no data needed)
   pipeline, UC registered model, MLflow experiment, fraud_model_training job,
-  fraud_stream_simulation job, Lakebase project -> branch -> endpoint
+  fraud_stream_simulation job, fraud_governance job, Lakebase project -> branch
+  (Lakebase creates the branch's read-write endpoint itself)
         |
         v
 Run fraud_model_training
   unzip_dataset   extract archive.zip to <volume>/historical/ (skipped if already extracted)
-  load_data       pipeline update: loads the history once (bronze -> silver -> gold)
+  load_data       pipeline update: loads the history once (bronze -> silver, silver_transaction_features,
+                  silver_dest_history -> gold)
   train           train on the historical gold features, register a model version, set @champion
   serve           deploy that version to the fraud-detection-<target> serving endpoint
         |
         v
 Run fraud_stream_simulation
-  simulate_stream   write transactions to <volume>/simulated/ (samples accounts from silver)
+  simulate_stream   write transactions to <volume>/simulated/ (samples accounts from silver_dest_history)
   ingest_and_score  pipeline update: creates gold_scored_transactions (needs @champion)
         |
         v
@@ -136,7 +139,7 @@ Check all of these before step 1. The "Step" column says which step fails withou
 
 | Prerequisite | Step |
 | --- | --- |
-| Databricks CLI with the direct deployment engine and `genie_spaces` / `postgres_*` bundle resources (tested with v1.28.0; `databricks version`) | 1 |
+| Databricks CLI with the direct deployment engine and `genie_spaces` / `postgres_*` bundle resources (tested with v1.27.0 and v1.28.0; `databricks version`) | 1 |
 | CLI authenticated to the target workspace (`databricks configure`, or a profile whose host matches `workspace.host`) | 1 |
 | Optional, local development only: `uv` (Python tests) and Node.js / `pnpm` (app, see `src/app/README.md`) | - |
 
@@ -183,21 +186,23 @@ Run from the bundle root (examples use `--target dev`; use `--target prod` for p
     $ databricks bundle deploy --target dev
     ```
     This creates the pipeline, UC registered model, MLflow experiment, the three jobs and the Lakebase
-    project, branch and endpoint. Expect an error for the Genie agent (its `gold_*` tables don't exist
+    project and branch (Lakebase adds the branch's read-write endpoint). Expect an error for the Genie agent (its `gold_*` tables don't exist
     yet) — it is created in Deploy 2. Check that the other resources were created before continuing:
     ```
     $ databricks bundle summary --target dev
     ```
 
-2. **Unzip and load the data, train and serve the model** (one job, ~20-30 minutes; the endpoint takes ~15).
+2. **Unzip and load the data, train and serve the model** (one job, ~10 minutes in our runs: unzip ~20s,
+   load ~3 min, train ~3 min, serving endpoint create or update ~3 min).
     ```
     $ databricks bundle run fraud_model_training --target dev
     ```
     * `unzip_dataset` extracts the CSV from `archive.zip` into the data volume's `historical/` folder. On
       later runs it finds the file already extracted (same size) and skips it.
     * `load_data` runs the pipeline. The first update reads the Kaggle CSV once (6,362,620 rows) into
-      `bronze_transactions` -> `silver_transactions` -> gold tables. `gold_scored_transactions` is not
-      created yet because there is no model to score with.
+      `bronze_transactions` -> `silver_transactions` -> `silver_transaction_features` (row-level features
+      and rule-based risk score) and `silver_dest_history` (per-destination history) -> gold tables.
+      `gold_scored_transactions` is not created yet because there is no model to score with.
     * `train_and_register` trains on the historical rows of `gold_fraud_features`, checks the model can
       be served, registers a new version of `<catalog>.<schema>.fraud_detection_model` and points the
       `champion` alias at it.
@@ -210,7 +215,7 @@ Run from the bundle root (examples use `--target dev`; use `--target prod` for p
     $ databricks bundle run fraud_stream_simulation --target dev
     ```
     `simulate_stream` writes 5,000 synthetic transactions (~3% fraud) to the data volume's `simulated/` folder, sampling
-    destination accounts from the historical silver data loaded in step 2. `ingest_and_score` runs the
+    destination accounts from `silver_dest_history` (loaded in step 2). `ingest_and_score` runs the
     pipeline, which ingests them and, now that `@champion` exists, creates/updates
     `gold_scored_transactions` with the model's fraud scores.
 

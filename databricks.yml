@@ -60,6 +60,19 @@ targets:
       schema: fraud_detection
       volume: kaggle_dataset
       warehouse_id: e24dde9157f4adab
+  stg:
+    # Second workspace (adb-7405618997967433.13). Reuses the bundle state of the first deployment made
+    # there (root_path of the former 'dev' target), so it manages the pipeline that already owns the
+    # tables in fe_bar.financial_fraud_detection_dataset instead of creating a conflicting copy.
+    mode: development
+    workspace:
+      host: https://adb-7405618997967433.13.azuredatabricks.net
+      root_path: /Workspace/Users/esteban.salom@databricks.com/.bundle/${bundle.name}/dev
+    variables:
+      catalog: fe_bar
+      schema: financial_fraud_detection_dataset
+      volume: kaggle_dataset
+      warehouse_id: 584807d7c4dcd9a3
   prod:
     mode: production
     workspace:
