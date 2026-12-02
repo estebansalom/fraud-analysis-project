@@ -18,6 +18,7 @@ import {
   SelectValue,
   Switch,
   Skeleton,
+  Progress,
 } from '@databricks/appkit-ui/react';
 import { Play, RefreshCw, CircleAlert, Activity, Bell, BellOff, Pin, ClipboardCheck, Check } from 'lucide-react';
 import { KpiTile } from '../components/ui-bits';
@@ -48,6 +49,7 @@ export default function LivePage() {
     clearFlagged,
     filteredPoolEmpty,
     allFlaggedRouted,
+    awaitingNew,
   } = useLiveStream();
 
   return (
@@ -187,9 +189,11 @@ export default function LivePage() {
                   <p className="py-16 text-center text-sm text-muted-foreground">
                     {filteredPoolEmpty
                       ? 'No transactions match this score filter yet.'
-                      : live
-                        ? 'Waiting for scored transactions…'
-                        : 'Stream paused. Toggle Live to resume.'}
+                      : !live
+                        ? 'Stream paused. Toggle Live to resume.'
+                        : awaitingNew
+                          ? 'All caught up — start a simulation to stream newly scored transactions.'
+                          : 'Waiting for scored transactions…'}
                   </p>
                 ) : streamFeed.length === 0 ? (
                   <p className="py-6 text-center text-xs text-muted-foreground">
@@ -305,53 +309,160 @@ function FeedRow({
   );
 }
 
+// The jobs plugin returns the SDK's camelCase run shape.
+interface JobRun {
+  runId?: number;
+  startTime?: number;
+  state?: { lifeCycleState?: string; resultState?: string };
+  tasks?: { state?: { lifeCycleState?: string; resultState?: string } }[];
+}
+
+// The Jobs API has no percent-complete, so we blend two signals: how many of the run's tasks have
+// finished, and how long it's been running (the simulation takes ~4 min). We take the higher of the
+// two and animate the bar smoothly toward it, then snap to 100% when the run succeeds.
+function progressTarget(run: JobRun | undefined, startedAt: number): number {
+  const tasks = run?.tasks;
+  let tasksBased = 0;
+  if (Array.isArray(tasks) && tasks.length) {
+    const done = tasks.filter(
+      (t) => t?.state?.lifeCycleState === 'TERMINATED' && t?.state?.resultState === 'SUCCESS',
+    ).length;
+    tasksBased = (done / tasks.length) * 95;
+  }
+  // Prefer the run's real start time from the Jobs API; fall back to when Start was clicked.
+  const started = run?.startTime && run.startTime > 0 ? run.startTime : startedAt;
+  const elapsed = started ? (Date.now() - started) / 1000 : 0;
+  const timeBased = Math.min(92, 8 + (elapsed / (elapsed + 90)) * 84);
+  return Math.max(tasksBased, timeBased);
+}
+
 function SimulationPanel() {
+  const { kickRefresh } = useLiveStream();
   const [state, setState] = useState<RunState>('idle');
   const [message, setMessage] = useState<string | null>(null);
   const [runId, setRunId] = useState<number | null>(null);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [progress, setProgress] = useState(0);
+  const animRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const targetRef = useRef(0);
+  const startedAtRef = useRef(0);
+  const completedRef = useRef(false);
+  // True once we've seen this run active (or started it), so a stale finished run read on mount
+  // doesn't flash the bar to 100% or trigger a refresh for something we weren't watching.
+  const sawActiveRef = useRef(false);
+  // A freshly-triggered run takes a moment to appear in the runs list. We remember the run that was
+  // latest *before* we clicked (prevRunId) and wait for a newer one, so the previous already-finished
+  // run is never mistaken for ours.
+  const awaitingOursRef = useRef(false);
+  const prevRunIdRef = useRef<number | undefined>(undefined);
+  const lastSeenRunIdRef = useRef<number | undefined>(undefined);
 
-  const stopPolling = useCallback(() => {
-    if (pollRef.current) {
-      clearInterval(pollRef.current);
-      pollRef.current = null;
+  const stopAnim = useCallback(() => {
+    if (animRef.current) {
+      clearInterval(animRef.current);
+      animRef.current = null;
     }
   }, []);
 
-  useEffect(() => () => stopPolling(), [stopPolling]);
+  // Ease the visible bar toward the latest target so it glides instead of jumping.
+  const ensureAnim = useCallback(() => {
+    if (animRef.current) return;
+    animRef.current = setInterval(() => {
+      setProgress((cur) => {
+        const t = targetRef.current;
+        if (Math.abs(t - cur) < 0.4) {
+          if (t >= 100) stopAnim();
+          return t;
+        }
+        return cur + (t - cur) * 0.18;
+      });
+    }, 200);
+  }, [stopAnim]);
+
+  useEffect(() => () => stopAnim(), [stopAnim]);
 
   const refreshStatus = useCallback(async () => {
     try {
       const res = await fetch('/api/jobs/default/runs?limit=1');
       if (!res.ok) return;
-      const body = (await res.json()) as { runs?: { run_id?: number; state?: { life_cycle_state?: string; result_state?: string } }[] };
+      const body = (await res.json()) as { runs?: JobRun[] };
       const run = body.runs?.[0];
-      const life = run?.state?.life_cycle_state;
-      if (life === 'RUNNING' || life === 'PENDING' || life === 'QUEUED') {
+      const latestId = run?.runId;
+      lastSeenRunIdRef.current = latestId;
+
+      // Until a run newer than the pre-click one surfaces, keep showing "starting" and never treat
+      // the previous (already-finished) run as ours.
+      if (awaitingOursRef.current) {
+        if (latestId == null || latestId === prevRunIdRef.current) {
+          setState('running');
+          targetRef.current = Math.max(targetRef.current, progressTarget(undefined, startedAtRef.current));
+          ensureAnim();
+          return;
+        }
+        awaitingOursRef.current = false;
+      }
+
+      const life = run?.state?.lifeCycleState;
+      if (life === 'RUNNING' || life === 'PENDING' || life === 'QUEUED' || life === 'BLOCKED') {
+        if (!startedAtRef.current) startedAtRef.current = Date.now();
+        sawActiveRef.current = true;
         setState('running');
-        setMessage(`Run ${run?.run_id ?? ''} is ${life.toLowerCase()}…`);
+        targetRef.current = Math.max(targetRef.current, progressTarget(run, startedAtRef.current));
+        ensureAnim();
+        setMessage(`Run ${run?.runId ?? ''} is ${life.toLowerCase()}… scoring new transactions.`);
       } else if (life === 'TERMINATED' || life === 'INTERNAL_ERROR' || life === 'SKIPPED') {
-        const result = run?.state?.result_state;
-        setState(result === 'SUCCESS' ? 'idle' : 'error');
-        setMessage(
-          result === 'SUCCESS'
-            ? 'Last simulation run completed. Fresh transactions are streaming below.'
-            : `Last run ended: ${result ?? life}.`,
-        );
-        stopPolling();
+        const result = run?.state?.resultState;
+        if (!sawActiveRef.current) {
+          // A previously-finished run read on mount — nothing to show for this session.
+          setState('idle');
+        } else if (result === 'SUCCESS') {
+          targetRef.current = 100;
+          ensureAnim();
+          setState('idle');
+          setMessage('Simulation complete — streaming the newly scored transactions below.');
+          // Pull the fresh rows in now so the feed starts streaming them without waiting.
+          if (!completedRef.current) {
+            completedRef.current = true;
+            kickRefresh();
+          }
+        } else {
+          setState('error');
+          setMessage(`Last run ended: ${result ?? life}.`);
+        }
       }
     } catch {
       /* transient */
     }
-  }, [stopPolling]);
+  }, [ensureAnim, kickRefresh]);
 
+  // Detect an already-running job on mount (e.g. after a reload or started by someone else).
   useEffect(() => {
     void refreshStatus();
   }, [refreshStatus]);
 
+  // Poll while a run is in flight; the effect cleanup stops polling the moment it ends.
+  useEffect(() => {
+    if (state !== 'running') return;
+    const id = setInterval(() => void refreshStatus(), 5000);
+    return () => clearInterval(id);
+  }, [state, refreshStatus]);
+
   const start = useCallback(async () => {
     setState('starting');
     setMessage('Requesting a simulation run…');
+    completedRef.current = false;
+    sawActiveRef.current = false;
+    startedAtRef.current = Date.now();
+    targetRef.current = 8;
+    setProgress(4);
+    ensureAnim();
+    // Remember the latest run before we trigger, so we can recognise our new run when it appears.
+    try {
+      const prev = (await (await fetch('/api/jobs/default/runs?limit=1')).json()) as { runs?: JobRun[] };
+      prevRunIdRef.current = prev?.runs?.[0]?.runId;
+    } catch {
+      prevRunIdRef.current = undefined;
+    }
+    awaitingOursRef.current = true;
     try {
       const res = await fetch('/api/jobs/default/run', {
         method: 'POST',
@@ -360,6 +471,10 @@ function SimulationPanel() {
       });
       if (!res.ok) {
         const text = await res.text();
+        awaitingOursRef.current = false;
+        stopAnim();
+        setProgress(0);
+        targetRef.current = 0;
         setState('error');
         setMessage(
           res.status === 403 || res.status === 404 || res.status === 500
@@ -370,17 +485,23 @@ function SimulationPanel() {
       }
       const body = (await res.json()) as { runId?: number };
       setRunId(body.runId ?? null);
+      sawActiveRef.current = true;
       setState('running');
+      targetRef.current = 12;
       setMessage(`Simulation started${body.runId ? ` (run ${body.runId})` : ''}. Scoring incoming transactions…`);
-      stopPolling();
-      pollRef.current = setInterval(() => void refreshStatus(), 6000);
     } catch {
+      awaitingOursRef.current = false;
+      stopAnim();
+      setProgress(0);
+      targetRef.current = 0;
       setState('error');
       setMessage('Network error while starting the simulation.');
     }
-  }, [refreshStatus, stopPolling]);
+  }, [stopAnim, ensureAnim]);
 
   const busy = state === 'starting' || state === 'running';
+  const done = state === 'idle' && completedRef.current && progress >= 99.5;
+  const showBar = busy || progress > 0.5;
 
   return (
     <Card className="min-w-0 border-primary/30">
@@ -392,6 +513,8 @@ function SimulationPanel() {
               <Badge className="bg-success text-success-foreground hover:bg-success">Running</Badge>
             ) : state === 'error' ? (
               <Badge className="bg-destructive text-destructive-foreground hover:bg-destructive">Attention</Badge>
+            ) : done ? (
+              <Badge className="bg-success text-success-foreground hover:bg-success">Complete</Badge>
             ) : (
               <Badge variant="outline">Idle</Badge>
             )}
@@ -405,6 +528,19 @@ function SimulationPanel() {
           {state === 'running' ? 'Simulation running' : state === 'starting' ? 'Starting…' : 'Start simulation'}
         </Button>
       </CardContent>
+      {showBar ? (
+        <div className="px-4 pb-4 md:px-5">
+          <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
+            <span>{done ? 'Scoring complete' : 'Simulating & scoring transactions…'}</span>
+            <span className="tabular-nums">{Math.round(progress)}%</span>
+          </div>
+          <Progress
+            value={progress}
+            className="h-2"
+            aria-label="Simulation job progress"
+          />
+        </div>
+      ) : null}
       {state === 'error' ? (
         <div className="px-4 pb-4 md:px-5">
           <Alert variant="destructive">

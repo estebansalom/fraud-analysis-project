@@ -54,6 +54,8 @@ interface LiveStreamValue {
   clearFlagged: () => void;
   filteredPoolEmpty: boolean;
   allFlaggedRouted: boolean;
+  awaitingNew: boolean;
+  kickRefresh: () => void;
 }
 
 const LiveStreamContext = createContext<LiveStreamValue | null>(null);
@@ -92,6 +94,17 @@ export function LiveStreamProvider({ children }: { children: ReactNode }) {
   const [dist, setDist] = useState<ScoreBucket[]>([]);
   const poolRef = useRef<ScoredTxn[]>([]);
   const [poolReady, setPoolReady] = useState(false);
+  // Have we restored what's already been processed? We only start streaming once we know, so the
+  // feed never replays transactions that were already scored and shown in an earlier session.
+  const [restored, setRestored] = useState(false);
+  const [queuedCount, setQueuedCount] = useState(0);
+  // Only ever stream transactions we have not shown before: `queue` holds not-yet-emitted rows in
+  // chronological order; `seenIds` tracks every id ever queued so the pool is never looped over.
+  const seenIdsRef = useRef<Set<string>>(new Set());
+  const queueRef = useRef<ScoredTxn[]>([]);
+  // On the first pool read we baseline everything already scored (mark it seen without streaming it),
+  // so the feed only ever streams transactions that appear afterwards — e.g. from a simulation run.
+  const baselinedRef = useRef(false);
 
   useEffect(() => {
     if (Array.isArray(kData) && kData.length) setAgg((kData as ScoringKpis[])[0]);
@@ -100,11 +113,32 @@ export function LiveStreamProvider({ children }: { children: ReactNode }) {
     if (Array.isArray(distData) && distData.length) setDist(distData as ScoreBucket[]);
   }, [distData]);
   useEffect(() => {
-    if (Array.isArray(poolData) && poolData.length) {
-      poolRef.current = poolData as ScoredTxn[];
-      setPoolReady(true);
+    if (!Array.isArray(poolData) || !poolData.length) return;
+    poolRef.current = poolData as ScoredTxn[];
+    setPoolReady(true);
+    // Wait until we know what was already processed before deciding what counts as "new".
+    if (!restored) return;
+    const rows = poolData as ScoredTxn[];
+    // First pass: everything already scored is the baseline — mark it seen but don't stream it.
+    if (!baselinedRef.current) {
+      for (const row of rows) if (row.transaction_id) seenIdsRef.current.add(row.transaction_id);
+      baselinedRef.current = true;
+      return;
     }
-  }, [poolData]);
+    // `poolData` is newest-first; enqueue unseen rows oldest-first so they stream in order.
+    const fresh: ScoredTxn[] = [];
+    for (const row of rows) {
+      const id = row.transaction_id;
+      if (!id || seenIdsRef.current.has(id) || persistedIdsRef.current.has(id)) continue;
+      seenIdsRef.current.add(id);
+      fresh.push(row);
+    }
+    if (fresh.length) {
+      fresh.reverse();
+      queueRef.current.push(...fresh);
+      setQueuedCount(queueRef.current.length);
+    }
+  }, [poolData, restored]);
 
   // Streaming engine ---------------------------------------------------------
   const [flaggedFeed, setFlaggedFeed] = useState<FeedItem[]>([]);
@@ -117,7 +151,6 @@ export function LiveStreamProvider({ children }: { children: ReactNode }) {
   const liveRef = useRef(live);
   const filterRef = useRef(minScore);
   const soundRef = useRef(sound);
-  const idxRef = useRef(0);
   const keyRef = useRef(0);
   const emitTimesRef = useRef<number[]>([]);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -181,42 +214,36 @@ export function LiveStreamProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const emitOne = useCallback(() => {
-    const pool = poolRef.current;
-    if (!pool.length) return;
-    const f = Number(filterRef.current);
-    let item: ScoredTxn | null = null;
-    for (let tries = 0; tries < pool.length; tries++) {
-      const cand = pool[idxRef.current % pool.length];
-      idxRef.current += 1;
-      if (f === 0 || num(cand.fraud_score) >= f) {
-        item = cand;
-        break;
-      }
-    }
-    if (!item) return;
-    const picked = item;
+    const queue = queueRef.current;
+    // Nothing new to show — stay idle until freshly scored transactions arrive (e.g. after a run).
+    if (!queue.length) return;
+    const picked = queue.shift() as ScoredTxn;
+    setQueuedCount(queue.length);
     const key = keyRef.current++;
     const entry = { ...picked, _key: key };
-    // Flagged transactions are pinned to their own list so pass-through traffic never scrolls them off.
-    if (picked.predicted_fraud === 1) {
-      setFlaggedFeed((prev) =>
-        [entry, ...prev.filter((p) => p.transaction_id !== picked.transaction_id)].slice(0, FLAGGED_CAP),
-      );
-      if (soundRef.current) playAlert();
-      setAlertText(
-        `Fraud flagged — ${fmt.currencyExact(picked.amount)} ${picked.transaction_type} at ${Math.round(
-          num(picked.fraud_score) * 100,
-        )}%`,
-      );
-    } else {
-      setStreamFeed((prev) =>
-        [entry, ...prev.filter((p) => p.transaction_id !== picked.transaction_id)].slice(0, FEED_CAP),
-      );
-    }
-    // Buffer first-seen transactions for durable persistence to Lakebase.
+    // Persist every newly-seen transaction to Lakebase (independent of the display filter).
     if (!persistedIdsRef.current.has(picked.transaction_id) && !pendingIdsRef.current.has(picked.transaction_id)) {
       pendingIdsRef.current.add(picked.transaction_id);
       pendingRef.current.push(picked);
+    }
+    // Show it only if it clears the current score filter; flagged rows pin to their own list.
+    const f = Number(filterRef.current);
+    if (f === 0 || num(picked.fraud_score) >= f) {
+      if (picked.predicted_fraud === 1) {
+        setFlaggedFeed((prev) =>
+          [entry, ...prev.filter((p) => p.transaction_id !== picked.transaction_id)].slice(0, FLAGGED_CAP),
+        );
+        if (soundRef.current) playAlert();
+        setAlertText(
+          `Fraud flagged — ${fmt.currencyExact(picked.amount)} ${picked.transaction_type} at ${Math.round(
+            num(picked.fraud_score) * 100,
+          )}%`,
+        );
+      } else {
+        setStreamFeed((prev) =>
+          [entry, ...prev.filter((p) => p.transaction_id !== picked.transaction_id)].slice(0, FEED_CAP),
+        );
+      }
     }
     const now = Date.now();
     const arr = emitTimesRef.current;
@@ -224,6 +251,29 @@ export function LiveStreamProvider({ children }: { children: ReactNode }) {
     while (arr.length && now - arr[0] > 4000) arr.shift();
     setRate(arr.length / 4);
   }, [playAlert]);
+
+  // Pool refresh burst: bump the background tick now and a few more times over ~90s, so freshly
+  // scored transactions appear quickly after a simulation run finishes (instead of up to 15s later).
+  const burstRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const kickRefresh = useCallback(() => {
+    setBgTick((t) => t + 1);
+    if (burstRef.current) clearInterval(burstRef.current);
+    let n = 0;
+    burstRef.current = setInterval(() => {
+      setBgTick((t) => t + 1);
+      n += 1;
+      if (n >= 18 && burstRef.current) {
+        clearInterval(burstRef.current);
+        burstRef.current = null;
+      }
+    }, 5000);
+  }, []);
+  useEffect(
+    () => () => {
+      if (burstRef.current) clearInterval(burstRef.current);
+    },
+    [],
+  );
 
   // Emit one transaction at a jittered cadence so it reads as a live flow, not a batch.
   useEffect(() => {
@@ -268,6 +318,7 @@ export function LiveStreamProvider({ children }: { children: ReactNode }) {
         const stream: FeedItem[] = [];
         for (const row of list) {
           persistedIdsRef.current.add(row.transaction_id);
+          seenIdsRef.current.add(row.transaction_id);
           const item: FeedItem = {
             transaction_id: row.transaction_id,
             transaction_type: row.transaction_type ?? '',
@@ -294,6 +345,9 @@ export function LiveStreamProvider({ children }: { children: ReactNode }) {
         }
       } catch {
         /* transient */
+      } finally {
+        // Whatever happened, we now know what was already processed — safe to start streaming new rows.
+        if (!cancelled) setRestored(true);
       }
     })();
     void refreshStats();
@@ -380,6 +434,9 @@ export function LiveStreamProvider({ children }: { children: ReactNode }) {
 
   const allFlaggedRouted = flaggedFeed.length > 0 && flaggedFeed.every((t) => routed.has(t.transaction_id));
 
+  // Caught up: we know what's processed, the pool is loaded, and there are no new transactions queued.
+  const awaitingNew = restored && poolReady && queuedCount === 0;
+
   const value: LiveStreamValue = {
     live,
     setLive,
@@ -401,6 +458,8 @@ export function LiveStreamProvider({ children }: { children: ReactNode }) {
     clearFlagged,
     filteredPoolEmpty,
     allFlaggedRouted,
+    awaitingNew,
+    kickRefresh,
   };
 
   return <LiveStreamContext.Provider value={value}>{children}</LiveStreamContext.Provider>;
