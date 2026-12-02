@@ -3,16 +3,16 @@
 # MAGIC %md
 # MAGIC # Fraud Stream Simulation
 # MAGIC
-# MAGIC Generates 5,000 synthetic PaySim-style transactions (a mix of legitimate and fraudulent) and lands them as time-ordered CSV micro-batches in the `simulated/` folder of the data volume (`/Volumes/<catalog>/<schema>/<volume>/simulated`, from the job parameters). The Fraud_Detection_Pipeline ingests them (`bronze_simulated_stream` flow) and scores them with the configured fraud model in `gold_scored_transactions`. The ground-truth `isFraud` label is kept only to evaluate the scores; the model never sees it.
+# MAGIC Generates 220 synthetic PaySim-style transactions (a mix of legitimate and fraudulent) and lands them as time-ordered CSV micro-batches in the `simulated/` folder of the data volume (`/Volumes/<catalog>/<schema>/<volume>/simulated`, from the job parameters). The Fraud_Detection_Pipeline ingests them (`bronze_simulated_stream` flow) and scores them with the configured fraud model in `gold_scored_transactions`. The ground-truth `isFraud` label is kept only to evaluate the scores; the model never sees it.
 
 # COMMAND ----------
 
 # DBTITLE 1,Configuration
 import uuid
 
-N_TRANSACTIONS = 5000
-FRAUD_RATE = 0.03          # ~150 fraudulent transactions, the rest legitimate
-NUM_BATCHES = 10           # micro-batches landed one after another
+N_TRANSACTIONS = 220
+FRAUD_RATE = 0.03          # ~7 fraudulent transactions, the rest legitimate
+NUM_BATCHES = 4            # micro-batches landed one after another (~55 rows each)
 START_STEP = 745           # first hour after the historical data (steps 1-743); step 745 = hour 0
 
 # Supplied as job parameters by the bundle (resources/fraud_stream_simulation.job.yml)
@@ -53,7 +53,7 @@ else:
     dest_source = (spark.read.table(HISTORY_TABLE)
                    .where("dest_account_type = 'C' AND source_system = 'kaggle_historical'")
                    .select("dest_account_id").distinct())
-dest_pool = dest_source.select("dest_account_id").limit(20000).toPandas()["dest_account_id"].to_numpy()
+dest_pool = dest_source.select("dest_account_id").limit(1000).toPandas()["dest_account_id"].to_numpy()
 
 def new_ids(prefix, n):
     return np.char.add(prefix, rng.integers(10**8, 2 * 10**9, n).astype(str))

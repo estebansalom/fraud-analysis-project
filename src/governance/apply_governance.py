@@ -21,7 +21,9 @@ import time
 from databricks.sdk import WorkspaceClient
 from databricks.sdk.service.sql import StatementState
 
-PLACEHOLDERS = ("catalog", "schema", "engineers_group", "investigators_group", "analysts_group", "pipeline_run_as")
+PLACEHOLDERS = (
+    "catalog", "schema", "engineers_group", "investigators_group", "analysts_group", "pipeline_run_as", "model_name"
+)
 # Identifiers, group names and user / service principal names. No backticks, quotes or semicolons.
 SAFE_VALUE = re.compile(r"^[A-Za-z0-9_.@+ -]+$")
 MISSING_TABLE = ("TABLE_OR_VIEW_NOT_FOUND", "TABLE_DOES_NOT_EXIST")

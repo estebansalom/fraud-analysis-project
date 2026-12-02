@@ -19,7 +19,7 @@ GRANT SELECT ON TABLE `{{catalog}}`.`{{schema}}`.gold_suspicious_transactions TO
 GRANT SELECT ON TABLE `{{catalog}}`.`{{schema}}`.gold_scored_transactions TO `{{investigators_group}}`;
 GRANT SELECT ON TABLE `{{catalog}}`.`{{schema}}`.gold_destination_account_risk TO `{{investigators_group}}`;
 GRANT SELECT ON TABLE `{{catalog}}`.`{{schema}}`.gold_fraud_summary TO `{{investigators_group}}`;
-GRANT EXECUTE ON MODEL `{{catalog}}`.`{{schema}}`.fraud_detection_model TO `{{investigators_group}}`;
+GRANT EXECUTE ON FUNCTION `{{catalog}}`.`{{schema}}`.`{{model_name}}` TO `{{investigators_group}}`;
 
 -- Analysts (account ids pseudonymized, balances hidden by the policies)
 GRANT USE SCHEMA ON SCHEMA `{{catalog}}`.`{{schema}}` TO `{{analysts_group}}`;

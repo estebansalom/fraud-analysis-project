@@ -24,6 +24,7 @@ resources:
               - --investigators-group=${var.investigators_group}
               - --analysts-group=${var.analysts_group}
               - --pipeline-run-as=${var.pipeline_run_as}
+              - --model-name=${resources.registered_models.fraud_model.name}
           environment_key: default
       environments:
         - environment_key: default

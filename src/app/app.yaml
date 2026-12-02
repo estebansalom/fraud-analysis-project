@@ -18,13 +18,13 @@ health_check:
 # ─────────────────────────────────────────────────────────────────────────────
 env:
   - name: DATABRICKS_WAREHOUSE_ID
-    value: "e24dde9157f4adab"
+    value: "e1c06a537ade4d0e"
   - name: DATABRICKS_GENIE_SPACE_ID
-    value: "01f1edd88253187d9ee75c1edb7e9876"
+    value: "01f1ee0251611bfc9ef58a3bf0f9632a"
   - name: DATABRICKS_JOB_ID
-    value: "217464763983941"
+    value: "983521227534529"
   - name: FRAUD_CATALOG
-    value: "staging"
+    value: "prod"
   - name: FRAUD_SCHEMA
     value: "fraud_detection"
 
