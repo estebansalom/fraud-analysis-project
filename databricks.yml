@@ -30,6 +30,21 @@ variables:
   warehouse_id:
     description: SQL warehouse used by the Genie agent and the app
     default: 584807d7c4dcd9a3
+  # ABAC roles (account groups) used by the fraud_governance job (src/governance). See README "Access control (ABAC)".
+  engineers_group:
+    description: Account group with full access to the schema, exempt from every ABAC policy
+    default: fraud_engineers
+  investigators_group:
+    description: Account group of fraud investigators (real ids and balances, TRANSFER / CASH_OUT rows only)
+    default: fraud_investigators
+  analysts_group:
+    description: Account group of business analysts (gold tables only, ids pseudonymized, balances hidden)
+    default: fraud_analysts
+  pipeline_run_as:
+    description: >-
+      Identity the pipeline and jobs run as. Exempt from every ABAC policy so refreshes, training and the
+      stream simulation read and persist unmasked data. Set it to the service principal if the target runs as one
+    default: ${workspace.current_user.userName}
 targets:
   dev:
     # The default target uses 'mode: development' to create a development copy.
