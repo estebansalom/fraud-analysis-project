@@ -9,6 +9,7 @@ SELECT
     / NULLIF(COUNT(*), 0)                                                       AS accuracy,
   CAST(SUM(CASE WHEN predicted_fraud = 1 AND is_fraud = 1 THEN 1 ELSE 0 END) AS DOUBLE)
     / NULLIF(SUM(predicted_fraud), 0)                                           AS precision_rate,
+  SUM(CASE WHEN predicted_fraud = 1 AND is_fraud = 1 THEN 1 ELSE 0 END)         AS fraud_caught,
   MAX(scored_at)                                                                AS last_scored_at
 -- :catalog / :schema come from the app's FRAUD_CATALOG / FRAUD_SCHEMA (set by the bundle); the
 -- sample values are only used by type generation.

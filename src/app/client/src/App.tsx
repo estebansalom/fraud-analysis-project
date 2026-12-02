@@ -1,4 +1,5 @@
 import { createBrowserRouter, RouterProvider, Link, NavLink, Outlet, useLocation } from 'react-router';
+import { ErrorBoundary } from './ErrorBoundary';
 import { useState } from 'react';
 import {
   Button,
@@ -73,6 +74,7 @@ function NavLinks({
 function Layout() {
   const isMobile = useIsMobile();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const location = useLocation();
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -105,7 +107,12 @@ function Layout() {
       </header>
 
       <main className="flex-1 p-4 md:p-6 max-w-[1400px] w-full mx-auto">
-        <Outlet />
+        {/* Per-route boundary: a crash on one page stays contained and clears
+            automatically when the user navigates, so the nav and other pages
+            keep working instead of white-screening the whole console. */}
+        <ErrorBoundary resetKey={location.pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
     </div>
   );

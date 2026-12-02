@@ -31,7 +31,9 @@ interface ProcessedRow {
 }
 
 const FEED_CAP = 10;
-const FLAGGED_CAP = 6;
+// Flagged rows accumulate in a scrollable list so none are lost before an analyst
+// routes them to review or clears them. Bounded to keep memory in check.
+const FLAGGED_CAP = 100;
 
 interface LiveStreamValue {
   live: boolean;
@@ -72,9 +74,10 @@ export function LiveStreamProvider({ children }: { children: ReactNode }) {
   const [sound, setSound] = useState(false);
   const [alertText, setAlertText] = useState('');
 
-  // Background refresh of the underlying data — slow and quiet; the visible stream is driven client-side.
+  // Background refresh of the underlying data — re-reads the warehouse aggregates and pool so the
+  // live KPIs and feed reflect freshly scored transactions within a few seconds.
   useEffect(() => {
-    const id = setInterval(() => setBgTick((t) => t + 1), 15000);
+    const id = setInterval(() => setBgTick((t) => t + 1), 7000);
     return () => clearInterval(id);
   }, []);
 
@@ -102,6 +105,9 @@ export function LiveStreamProvider({ children }: { children: ReactNode }) {
   // chronological order; `seenIds` tracks every id ever queued so the pool is never looped over.
   const seenIdsRef = useRef<Set<string>>(new Set());
   const queueRef = useRef<ScoredTxn[]>([]);
+  // Transactions already routed to the review queue or reviewed. They are kept out of the live
+  // feed entirely (both the mount restore and ongoing streaming) so handled items never reappear.
+  const handledIdsRef = useRef<Set<string>>(new Set());
   // On the first pool read we baseline everything already scored (mark it seen without streaming it),
   // so the feed only ever streams transactions that appear afterwards — e.g. from a simulation run.
   const baselinedRef = useRef(false);
@@ -129,7 +135,13 @@ export function LiveStreamProvider({ children }: { children: ReactNode }) {
     const fresh: ScoredTxn[] = [];
     for (const row of rows) {
       const id = row.transaction_id;
-      if (!id || seenIdsRef.current.has(id) || persistedIdsRef.current.has(id)) continue;
+      if (
+        !id ||
+        seenIdsRef.current.has(id) ||
+        persistedIdsRef.current.has(id) ||
+        handledIdsRef.current.has(id)
+      )
+        continue;
       seenIdsRef.current.add(id);
       fresh.push(row);
     }
@@ -219,6 +231,8 @@ export function LiveStreamProvider({ children }: { children: ReactNode }) {
     if (!queue.length) return;
     const picked = queue.shift() as ScoredTxn;
     setQueuedCount(queue.length);
+    // Already routed/reviewed in the meantime — don't surface it in the feed again.
+    if (handledIdsRef.current.has(picked.transaction_id)) return;
     const key = keyRef.current++;
     const entry = { ...picked, _key: key };
     // Persist every newly-seen transaction to Lakebase (independent of the display filter).
@@ -262,11 +276,11 @@ export function LiveStreamProvider({ children }: { children: ReactNode }) {
     burstRef.current = setInterval(() => {
       setBgTick((t) => t + 1);
       n += 1;
-      if (n >= 18 && burstRef.current) {
+      if (n >= 40 && burstRef.current) {
         clearInterval(burstRef.current);
         burstRef.current = null;
       }
-    }, 5000);
+    }, 2500);
   }, []);
   useEffect(
     () => () => {
@@ -310,6 +324,30 @@ export function LiveStreamProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     void (async () => {
       try {
+        // Learn which transactions are already routed to review or reviewed, so handled items
+        // are never restored into (or re-streamed onto) the live feed.
+        const [queued, reviewed] = await Promise.all([
+          fetch('/api/queue')
+            .then((q) => (q.ok ? q.json() : []))
+            .catch(() => []),
+          fetch('/api/reviews')
+            .then((q) => (q.ok ? q.json() : []))
+            .catch(() => []),
+        ]);
+        if (cancelled) return;
+        for (const q of Array.isArray(queued) ? queued : []) {
+          if (q?.transaction_id) {
+            handledIdsRef.current.add(q.transaction_id);
+            seenIdsRef.current.add(q.transaction_id);
+          }
+        }
+        for (const v of Array.isArray(reviewed) ? reviewed : []) {
+          if (v?.transaction_id) {
+            handledIdsRef.current.add(v.transaction_id);
+            seenIdsRef.current.add(v.transaction_id);
+          }
+        }
+
         const r = await fetch('/api/processed?limit=80');
         if (!r.ok) return;
         const list = (await r.json()) as ProcessedRow[];
@@ -319,6 +357,8 @@ export function LiveStreamProvider({ children }: { children: ReactNode }) {
         for (const row of list) {
           persistedIdsRef.current.add(row.transaction_id);
           seenIdsRef.current.add(row.transaction_id);
+          // Already routed to review or reviewed — keep it out of the live feed.
+          if (handledIdsRef.current.has(row.transaction_id)) continue;
           const item: FeedItem = {
             transaction_id: row.transaction_id,
             transaction_type: row.transaction_type ?? '',
@@ -415,7 +455,15 @@ export function LiveStreamProvider({ children }: { children: ReactNode }) {
           dest_account_id: t.dest_account_id,
         }),
       });
-      if (res.ok) setRouted((prev) => new Set(prev).add(t.transaction_id));
+      if (res.ok) {
+        // Mark it handled and drop it from the live feed so it clears immediately and never
+        // re-streams or gets restored on a later visit.
+        handledIdsRef.current.add(t.transaction_id);
+        seenIdsRef.current.add(t.transaction_id);
+        setRouted((prev) => new Set(prev).add(t.transaction_id));
+        setFlaggedFeed((prev) => prev.filter((p) => p.transaction_id !== t.transaction_id));
+        setStreamFeed((prev) => prev.filter((p) => p.transaction_id !== t.transaction_id));
+      }
     } catch {
       /* transient */
     }

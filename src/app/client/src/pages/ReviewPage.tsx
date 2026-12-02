@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   useAnalyticsQuery,
   Badge,
@@ -64,15 +64,25 @@ export default function ReviewPage() {
       .catch(() => undefined);
   }, []);
 
-  useEffect(() => loadReviews(), [loadReviews]);
+  useEffect(() => {
+    loadReviews();
+    // Poll so verdicts saved elsewhere (or in another tab) surface without a reload.
+    const id = setInterval(loadReviews, 5000);
+    return () => clearInterval(id);
+  }, [loadReviews]);
 
   const [routed, setRouted] = useState<SuspiciousTxn[]>([]);
+  // Ids dismissed this session — filtered out of poll results so a request already in flight when
+  // the trashcan is clicked can't momentarily re-add a just-removed row.
+  const dismissedRef = useRef<Set<string>>(new Set());
   const loadRouted = useCallback(() => {
     void fetch('/api/queue')
       .then((r) => r.json())
       .then((list: QueueItem[]) => {
         setRouted(
-          list.map((q) => ({
+          list
+            .filter((q) => !dismissedRef.current.has(q.transaction_id))
+            .map((q) => ({
             transaction_id: q.transaction_id,
             risk_level: q.risk_level ?? (num(q.fraud_score) >= 0.8 ? 'CRITICAL' : 'HIGH'),
             risk_score: Math.round(num(q.fraud_score) * 100),
@@ -94,11 +104,20 @@ export default function ReviewPage() {
       })
       .catch(() => undefined);
   }, []);
-  useEffect(() => loadRouted(), [loadRouted]);
+  useEffect(() => {
+    loadRouted();
+    // Poll the review queue so transactions sent from the live feed appear here
+    // within a few seconds, without needing to navigate away and back.
+    const id = setInterval(loadRouted, 5000);
+    return () => clearInterval(id);
+  }, [loadRouted]);
 
   const removeRouted = useCallback(async (id: string) => {
+    dismissedRef.current.add(id);
+    setRouted((prev) => prev.filter((r) => r.transaction_id !== id));
     const res = await fetch(`/api/queue/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    if (res.ok || res.status === 204) setRouted((prev) => prev.filter((r) => r.transaction_id !== id));
+    // If the delete didn't take, allow it back on the next poll.
+    if (!(res.ok || res.status === 204)) dismissedRef.current.delete(id);
   }, []);
 
   const dataset = useDatasetParams();

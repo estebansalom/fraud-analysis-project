@@ -4,6 +4,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@databricks/appkit-ui/
 
 interface Props {
   children: ReactNode;
+  /**
+   * When this value changes, the boundary clears a caught error and re-renders
+   * its children. Pass the current route (e.g. location.pathname) so navigating
+   * away from a page that errored automatically recovers instead of leaving the
+   * whole app stuck on the error screen.
+   */
+  resetKey?: unknown;
 }
 
 interface State {
@@ -33,6 +40,14 @@ export class ErrorBoundary extends Component<Props, State> {
       error,
       errorInfo,
     });
+  }
+
+  componentDidUpdate(prevProps: Props) {
+    // Recover on navigation (or any resetKey change) so a transient error on one
+    // page doesn't leave the entire console stuck until a manual reload.
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, error: null, errorInfo: null });
+    }
   }
 
   render() {

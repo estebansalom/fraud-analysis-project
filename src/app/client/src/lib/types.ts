@@ -41,6 +41,7 @@ export interface ScoringKpis {
   avg_score: number | string;
   accuracy: number | string;
   precision_rate: number | string;
+  fraud_caught: number | string;
   last_scored_at: string | null;
 }
 

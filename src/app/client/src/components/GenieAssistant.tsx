@@ -7,8 +7,16 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Skeleton,
 } from '@databricks/appkit-ui/react';
 import { Sparkles, ShieldCheck } from 'lucide-react';
+
+// GenieChat keys its conversation off the `conversationId` URL search param. React Router
+// drops that param when you switch tabs (the path changes), so we mirror it into
+// sessionStorage and restore it on return — the conversation survives navigation and is
+// only forgotten when a new chat is started (which clears the param).
+const CONV_PARAM = 'conversationId';
+const CONV_STORE = 'genie:conversationId';
 
 /**
  * Natural-language assistant over the fraud tables, backed by a Databricks Genie space.
@@ -18,6 +26,9 @@ import { Sparkles, ShieldCheck } from 'lucide-react';
  */
 export default function GenieAssistant() {
   const [email, setEmail] = useState<string | null>(null);
+  // Gate the chat until we've restored any saved conversation id into the URL, so the
+  // GenieChat hook reads the restored id on its first render instead of starting fresh.
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     void fetch('/api/whoami')
@@ -25,6 +36,44 @@ export default function GenieAssistant() {
       .then((b: { email?: string } | null) => setEmail(b?.email ?? null))
       .catch(() => undefined);
   }, []);
+
+  // Restore the last conversation id into the URL before GenieChat mounts.
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href);
+      if (!url.searchParams.get(CONV_PARAM)) {
+        const saved = sessionStorage.getItem(CONV_STORE);
+        if (saved) {
+          url.searchParams.set(CONV_PARAM, saved);
+          window.history.replaceState({}, '', url.toString());
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+    setReady(true);
+  }, []);
+
+  // While the assistant is open, keep sessionStorage in sync with the live conversation id.
+  // Starting a new chat removes the param → we drop the saved id so the next visit is fresh.
+  useEffect(() => {
+    if (!ready) return;
+    const path = window.location.pathname;
+    const sync = () => {
+      // Don't touch storage while a tab switch is mid-flight (path already changed).
+      if (window.location.pathname !== path) return;
+      try {
+        const id = new URLSearchParams(window.location.search).get(CONV_PARAM);
+        if (id) sessionStorage.setItem(CONV_STORE, id);
+        else sessionStorage.removeItem(CONV_STORE);
+      } catch {
+        /* ignore */
+      }
+    };
+    sync();
+    const t = setInterval(sync, 1000);
+    return () => clearInterval(t);
+  }, [ready]);
 
   return (
     <Card className="min-w-0">
@@ -46,7 +95,11 @@ export default function GenieAssistant() {
       </CardHeader>
       <CardContent className="space-y-2">
         <div className="h-[460px] overflow-hidden rounded-lg border bg-background">
-          <GenieChat alias="default" placeholder="Ask a question about fraud or valid transactions…" />
+          {ready ? (
+            <GenieChat alias="default" placeholder="Ask a question about fraud or valid transactions…" />
+          ) : (
+            <Skeleton className="h-full w-full" />
+          )}
         </div>
         <p className="text-xs text-muted-foreground">
           AI-generated via Databricks Genie — review the generated SQL shown with each answer before acting.

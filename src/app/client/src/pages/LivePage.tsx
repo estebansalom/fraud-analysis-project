@@ -41,7 +41,6 @@ export default function LivePage() {
     poolReady,
     flaggedFeed,
     streamFeed,
-    stats,
     rate,
     routed,
     routeToReview,
@@ -73,14 +72,14 @@ export default function LivePage() {
       <SimulationPanel />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <KpiTile label="Processed" value={fmt.int(stats.streamed)} sub="Saved to Lakebase" live />
-        <KpiTile label="Flagged by model" value={fmt.int(stats.flagged)} tone="fraud" sub="Predicted fraud" />
-        <KpiTile label="Fraud caught" value={fmt.int(stats.fraudCaught)} tone="warning" sub="Flagged & truly fraud" />
+        <KpiTile label="Scored" value={fmt.int(agg?.scored)} sub="Processed by model" live />
+        <KpiTile label="Flagged by model" value={fmt.int(agg?.predicted_fraud)} tone="fraud" sub="Predicted fraud" live />
+        <KpiTile label="Fraud caught" value={fmt.int(agg?.fraud_caught)} tone="warning" sub="Flagged & truly fraud" live />
         <KpiTile
           label="Throughput"
           value={`${rate.toFixed(1)}/s`}
           tone="success"
-          sub={live ? 'Scoring rate' : 'Paused'}
+          sub={live ? 'Streaming rate' : 'Paused'}
         />
       </div>
 
@@ -168,7 +167,7 @@ export default function LivePage() {
                         </Button>
                       </div>
                     </div>
-                    <ul className="space-y-1.5 overflow-x-auto">
+                    <ul className="max-h-72 space-y-1.5 overflow-y-auto overflow-x-auto pr-1">
                       {flaggedFeed.map((t) => (
                         <FeedRow
                           key={t._key}
