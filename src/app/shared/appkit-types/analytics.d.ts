@@ -8,6 +8,10 @@ declare module "@databricks/appkit-ui/react" {
     explore_scatter: {
         name: "explore_scatter";
         parameters: {
+          /** STRING - use sql.string() */
+          catalog: SQLStringMarker;
+          /** STRING - use sql.string() */
+          schema: SQLStringMarker;
           /** any - use sql.*() */
           txn_type: SQLTypeMarker;
           /** any - use sql.*() */
@@ -18,6 +22,10 @@ declare module "@databricks/appkit-ui/react" {
     explore_transactions: {
         name: "explore_transactions";
         parameters: {
+          /** STRING - use sql.string() */
+          catalog: SQLStringMarker;
+          /** STRING - use sql.string() */
+          schema: SQLStringMarker;
           /** any - use sql.*() */
           txn_type: SQLTypeMarker;
           /** any - use sql.*() */
@@ -31,27 +39,51 @@ declare module "@databricks/appkit-ui/react" {
       };
     fraud_by_hour: {
         name: "fraud_by_hour";
-        parameters: Record<string, never>;
+        parameters: {
+          /** STRING - use sql.string() */
+          catalog: SQLStringMarker;
+          /** STRING - use sql.string() */
+          schema: SQLStringMarker;
+        };
         result: unknown;
       };
     fraud_by_type: {
         name: "fraud_by_type";
-        parameters: Record<string, never>;
+        parameters: {
+          /** STRING - use sql.string() */
+          catalog: SQLStringMarker;
+          /** STRING - use sql.string() */
+          schema: SQLStringMarker;
+        };
         result: unknown;
       };
     fraud_kpis: {
         name: "fraud_kpis";
-        parameters: Record<string, never>;
+        parameters: {
+          /** STRING - use sql.string() */
+          catalog: SQLStringMarker;
+          /** STRING - use sql.string() */
+          schema: SQLStringMarker;
+        };
         result: unknown;
       };
     fraud_trend: {
         name: "fraud_trend";
-        parameters: Record<string, never>;
+        parameters: {
+          /** STRING - use sql.string() */
+          catalog: SQLStringMarker;
+          /** STRING - use sql.string() */
+          schema: SQLStringMarker;
+        };
         result: unknown;
       };
     investigation_queue: {
         name: "investigation_queue";
         parameters: {
+          /** STRING - use sql.string() */
+          catalog: SQLStringMarker;
+          /** STRING - use sql.string() */
+          schema: SQLStringMarker;
           /** any - use sql.*() */
           risk: SQLTypeMarker;
           /** any - use sql.*() */
@@ -61,12 +93,21 @@ declare module "@databricks/appkit-ui/react" {
       };
     mule_accounts: {
         name: "mule_accounts";
-        parameters: Record<string, never>;
+        parameters: {
+          /** STRING - use sql.string() */
+          catalog: SQLStringMarker;
+          /** STRING - use sql.string() */
+          schema: SQLStringMarker;
+        };
         result: unknown;
       };
     score_distribution: {
         name: "score_distribution";
         parameters: {
+          /** STRING - use sql.string() */
+          catalog: SQLStringMarker;
+          /** STRING - use sql.string() */
+          schema: SQLStringMarker;
           /** any - use sql.*() */
           refresh_tick: SQLTypeMarker;
         };
@@ -75,6 +116,10 @@ declare module "@databricks/appkit-ui/react" {
     scored_stream: {
         name: "scored_stream";
         parameters: {
+          /** STRING - use sql.string() */
+          catalog: SQLStringMarker;
+          /** STRING - use sql.string() */
+          schema: SQLStringMarker;
           /** any - use sql.*() */
           refresh_tick: SQLTypeMarker;
           /** any - use sql.*() */
@@ -85,6 +130,10 @@ declare module "@databricks/appkit-ui/react" {
     scoring_kpis: {
         name: "scoring_kpis";
         parameters: {
+          /** STRING - use sql.string() */
+          catalog: SQLStringMarker;
+          /** STRING - use sql.string() */
+          schema: SQLStringMarker;
           /** any - use sql.*() */
           refresh_tick: SQLTypeMarker;
         };

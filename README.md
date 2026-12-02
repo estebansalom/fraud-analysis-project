@@ -60,9 +60,11 @@ target's `<catalog>.<schema>`:
 * Set `volume` per target too if the volume has a different name.
 * `warehouse_id` can be overridden the same way if a target uses a different SQL warehouse.
 
-Workspace-wide names are derived from the target, not from a variable: the app is
-`fraud-analyst-hub-<target>`, the Lakebase project `fraud-analyst-hub-<target>`, the serving endpoint
-`fraud-detection-<target>` and the MLflow experiment `/Shared/fraud_detection_<target>_fraud_model_experiment`.
+Workspace-wide names are derived from the target, not from a variable: the Lakebase project
+`fraud-analyst-hub-<target>`, the serving endpoint `fraud-detection-<target>` and the MLflow
+experiment `/Shared/fraud_detection_<target>_fraud_model_experiment`. The analyst app itself is
+**not** a bundle resource — it is created separately with App Builder from `src/app` (see
+[Creating the app with App Builder](#creating-the-app-with-app-builder)).
 
 To check what a target resolves to before deploying:
 
@@ -99,11 +101,11 @@ Run fraud_stream_simulation
         v
 Deploy 2
   Genie agent    needs all five gold_* tables, including gold_scored_transactions
-    -> app       needs the Genie agent, the simulation job, the SQL warehouse and the Lakebase branch
-      -> job permission for the app's service principal (CAN_MANAGE_RUN on fraud_stream_simulation)
         |
         v
-Start the app
+Create the app with App Builder (from src/app, NOT a bundle resource)
+  attach the Lakebase branch, set warehouse / Genie / job / catalog / schema in app.yaml,
+  grant the app's service principal CAN_MANAGE_RUN on fraud_stream_simulation, then publish
 ```
 
 Unzip, load, train and serve are a single job (`fraud_model_training`); simulate/score is the
@@ -111,10 +113,10 @@ Unzip, load, train and serve are a single job (`fraud_model_training`); simulate
 
 Every `databricks bundle deploy` tries to create all resources; there is no option to deploy only some.
 In practice, on the first deploy the Genie agent cannot be created because its tables don't exist yet,
-so the deploy reports an error for it and for the resources that depend on it (the app and the app's
-job permission), while the resources that don't depend on it are created. Those are all the job runs need.
-The second deploy, after the job runs, creates the remaining resources. Later deploys update
-everything in one pass.
+so the deploy reports an error for it, while the resources that don't depend on it are created. Those
+are all the job runs need. The second deploy, after the job runs, creates the Genie agent. The analyst
+app is not a bundle resource; it is created separately with App Builder once the Genie agent and the
+gold tables exist (see [Creating the app with App Builder](#creating-the-app-with-app-builder)).
 
 ### Prerequisites
 
@@ -126,6 +128,9 @@ everything in one pass.
   `.zip` archives), which the pipeline reads once.
 * `workspace.host` of the target points at your workspace, which has serverless compute for jobs
   and pipelines, Model Serving, Lakebase and Databricks Apps.
+* Databricks Apps and App Builder are enabled in the target workspace. The app source ships with this
+  repo at `src/app` and is deployed with App Builder (see
+  [Creating the app with App Builder](#creating-the-app-with-app-builder)).
 
 ### Steps
 
@@ -136,9 +141,8 @@ Run from the bundle root (examples use `--target dev`; use `--target prod` for p
     $ databricks bundle deploy --target dev
     ```
     This creates the pipeline, UC registered model, MLflow experiment, both jobs and the Lakebase
-    project, branch and endpoint. Expect errors for the Genie agent (its `gold_*` tables don't exist
-    yet), the app and the app's permission on the simulation job. Check that the other resources were
-    created before continuing:
+    project, branch and endpoint. Expect an error for the Genie agent (its `gold_*` tables don't exist
+    yet) — it is created in Deploy 2. Check that the other resources were created before continuing:
     ```
     $ databricks bundle summary --target dev
     ```
@@ -168,20 +172,21 @@ Run from the bundle root (examples use `--target dev`; use `--target prod` for p
     pipeline, which ingests them and, now that `@champion` exists, creates/updates
     `gold_scored_transactions` with the model's fraud scores.
 
-4. **Deploy 2: create the Genie agent, the app and the app's job permission.**
+4. **Deploy 2: create the Genie agent.**
     ```
     $ databricks bundle deploy --target dev
     ```
-    All five `gold_*` tables now exist, so the Genie agent is created; then the app, which is bound to
-    the Genie agent, the simulation job, the SQL warehouse and the Lakebase branch; then the
-    `CAN_MANAGE_RUN` grant on the simulation job for the app's service principal. This deploy should
-    finish without errors.
+    All five `gold_*` tables now exist, so the Genie agent is created. This deploy should finish without
+    errors. The analyst app is not a bundle resource — create it with App Builder in the next step.
 
-5. **Start the app** (optional, for the analyst console).
-    ```
-    $ databricks bundle run fraud_analyst_hub --target dev
-    ```
-    From here on, re-run step 3 (from the CLI or from the app) as often as you like.
+5. **Create the analyst app with App Builder.** The app is an App Space micro-app deployed from
+   `src/app`, not a bundle resource. See
+   [Creating the app with App Builder](#creating-the-app-with-app-builder) for the full walkthrough and
+   a ready-to-paste prompt. In short: create/open the app in App Builder, point it at `src/app`, attach
+   the bundle's Lakebase, set the five values in `app.yaml`, grant the app's service principal
+   `CAN_MANAGE_RUN` on `fraud_stream_simulation`, and publish.
+
+   From here on, re-run step 3 (from the CLI or from the app's Real-time page) as often as you like.
 
 ### Retraining
 
@@ -197,6 +202,68 @@ Notes:
 * Once all resources exist, a single `databricks bundle deploy` applies any change. The two-deploy
   sequence is only needed for a new environment, or for a new `catalog`/`schema` in a target, since
   that points every resource at empty tables.
+
+
+## Creating the app with App Builder
+
+The Fraud Analyst Console is a Databricks App deployed as an **App Space / micro-app** with App Builder.
+It is **not** a bundle resource: its source lives in `src/app` (with its own README), and it is created
+and published from there. Do this **after Deploy 2**, so the Genie agent and all `gold_*` tables exist.
+
+### Prerequisites
+
+* The `fraud_detection` bundle has been deployed and both jobs have run (steps 1-4 above), so these
+  exist in the workspace: the Lakebase project `fraud-analyst-hub-<target>`, the `fraud_stream_simulation`
+  job, the `fraud_genie` Genie space, the SQL warehouse, and the `gold_*` tables in `<catalog>.<schema>`.
+* Databricks Apps and App Builder are enabled in the workspace, and you can create an app in its app space.
+* App builds download npm packages through the workspace package proxy. If a build fails with
+  `ERR_PNPM_FETCH_403` / "No authorization header was set", the package proxy isn't provisioned for the
+  workspace; under a restricted-egress network policy also allowlist `registry.npmjs.org`.
+
+### Gather the resource IDs
+
+Run the helper (from anywhere in the repo) to print every ID and a ready-to-paste prompt:
+
+```
+$ ./src/app/scripts/print-app-ids.sh --target dev
+```
+
+Or read them directly from `databricks bundle summary --target dev` and `databricks.yml`:
+
+| Needed by the app | Where it comes from |
+| --- | --- |
+| Lakebase project `projects/fraud-analyst-hub-<target>` | bundle summary (postgres project) |
+| Lakebase database `projects/fraud-analyst-hub-<target>/branches/main/databases/databricks-postgres` | branch `main` of that project |
+| Job ID (`fraud_stream_simulation`) | bundle summary (jobs) |
+| Genie space ID (`fraud_genie`) | bundle summary (genie spaces) |
+| SQL warehouse ID | `var.warehouse_id` in `databricks.yml` |
+| Catalog / Schema | `var.catalog` / `var.schema` in `databricks.yml` |
+
+### Create and publish the app
+
+1. In App Builder, create a new app (or open the existing one) in the target workspace's app space.
+2. Either paste the prompt below (with your IDs) to have App Builder import the source and bind the
+   resources, or do it by hand: point the app at `src/app`, attach the Lakebase with
+   `APP_NAME=<app> LAKEBASE_PROJECT=projects/fraud-analyst-hub-<target> ./scripts/setup-workspace.sh`,
+   set the five values in `src/app/app.yaml`, and publish.
+3. Grant the app's service principal `CAN_MANAGE_RUN` on the `fraud_stream_simulation` job (jobs run as
+   the service principal). Each analyst who uses the app needs `Can use` on the SQL warehouse, `Can run`
+   on the Genie space, and `SELECT` on `<catalog>.<schema>`.
+4. Publish. On first boot the app creates its `fraud_review` schema and tables in the Lakebase database.
+
+### Reusable App Builder prompt
+
+Replace each `<...>` with the value from the table above, then paste into App Builder:
+
+> I already built this app through App Builder in another workspace. Its source code is in
+> `/Workspace/Users/<you>/fraud-analysis-project/src/app`. Redeploy this app in this workspace using
+> that source code. Bind it to the resources it needs, such as
+> Lakebase Project: `projects/fraud-analyst-hub-<target>`,
+> Lakebase Database: `projects/fraud-analyst-hub-<target>/branches/main/databases/databricks-postgres`,
+> Job: `<fraud_stream_simulation job id>`,
+> Genie Agent: `<fraud_genie space id>`,
+> SQL Warehouse: `<warehouse id>`,
+> Catalog: `<catalog>`, and Schema: `<schema>`.
 
 
 ## Getting started

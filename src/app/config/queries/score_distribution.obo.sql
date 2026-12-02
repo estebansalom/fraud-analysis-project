@@ -6,8 +6,8 @@ SELECT
   SUM(CASE WHEN is_fraud = 0 THEN 1 ELSE 0 END)                                          AS valid
 -- :catalog / :schema come from the app's FRAUD_CATALOG / FRAUD_SCHEMA (set by the bundle); the
 -- sample values are only used by type generation.
--- @param catalog STRING = fe_bar
--- @param schema STRING = financial_fraud_detection_dataset
+-- @param catalog STRING = staging
+-- @param schema STRING = fraud_detection
 FROM IDENTIFIER(:catalog || '.' || :schema || '.gold_scored_transactions')
 WHERE CAST(:refresh_tick AS INT) >= 0
 GROUP BY LEAST(CAST(FLOOR(fraud_score * 10) AS INT), 9)

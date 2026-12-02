@@ -1,180 +1,124 @@
-# app
+# Fraud Analyst Console
 
-A Databricks App powered by [AppKit](https://developers.databricks.com/docs/appkit/v0/), featuring React, TypeScript, and Tailwind CSS.
+A Databricks App (AppKit + React/TypeScript) for fraud operations: a fraud overview,
+a real-time scoring console, transaction exploration with a Genie assistant, a manual
+review queue, scored-transaction history, and mule-risk analysis.
 
-**Enabled plugins:**
-- **Server** -- Express HTTP server with static file serving and Vite dev mode
+**Enabled plugins**
 
-## Prerequisites
+- **server** — Express HTTP server + Vite dev mode
+- **analytics** — SQL warehouse queries (`config/queries/*.obo.sql`), run **on behalf of
+  the signed-in user**
+- **genie** — natural-language assistant, run on behalf of the signed-in user
+- **jobs** — triggers the scoring job, run as the **app's service principal**
+- **lakebase** — Postgres for review verdicts, the review queue, and
+  processed-transaction history. The database is **provisioned by the `fraud_detection`
+  bundle** (`resources/fraud_lakebase.postgres.yml`) and attached to the app.
 
-- Node.js v22.23.4+ (pinned in `.nvmrc`) and pnpm
-- Databricks CLI (for deployment)
-- Access to a Databricks workspace
+## Deployment model
 
-## Databricks Authentication
+The app is deployed as an **App Space / micro-app** via App Builder — it is **not** a
+Databricks Asset Bundle resource. Its runtime config lives in `app.yaml` env plus one
+attached `postgres` resource.
 
-### Local Development
+Its backing data platform (gold tables/pipeline, the Genie space, the scoring job, the
+model, and the Lakebase database) is provisioned by the **`fraud_detection` bundle** at
+the repo root (`databricks.yml` + `resources/*.yml`). So a full workspace bring-up is:
+deploy the bundle, then deploy + wire the app.
 
-For local development, configure your environment variables by creating a `.env` file:
+## Deploying to a new workspace (repeatable checklist)
 
-```bash
-cp .env.example .env
-```
+### 0. Provision the backing platform (the `fraud_detection` bundle)
 
-Edit `.env` and set the environment variables you need:
+The gold tables/pipeline, the Genie space, the scoring job, the model, and the Lakebase
+project (`fraud-analyst-hub-<target>`) the app attaches to are created by the
+`fraud_detection` bundle at the repo root. This is **not** a single `databricks bundle deploy`
+— it is a two-deploy flow with job runs in between (deploy → run `fraud_model_training` → run
+`fraud_stream_simulation` → deploy). Follow **Setting up a new environment** in the
+[repo-root README](../../README.md) through Deploy 2 (which creates the Genie agent), then
+return here. Print the IDs you'll need below with `./scripts/print-app-ids.sh` (run from the
+bundle root).
 
-```env
-DATABRICKS_HOST=https://your-workspace.cloud.databricks.com
-DATABRICKS_APP_PORT=8000
-# ... other environment variables, depending on the plugins you use
-```
-
-### CLI Authentication
-
-The Databricks CLI requires authentication to deploy and manage apps. Configure authentication using one of these methods:
-
-#### OAuth U2M
-
-Interactive browser-based authentication with short-lived tokens:
-
-```bash
-databricks auth login --host https://your-workspace.cloud.databricks.com
-```
-
-This will open your browser to complete authentication. The CLI saves credentials to `~/.databrickscfg`.
-
-#### Configuration Profiles
-
-Use multiple profiles for different workspaces:
-
-```ini
-[DEFAULT]
-host = https://dev-workspace.cloud.databricks.com
-
-[production]
-host = https://prod-workspace.cloud.databricks.com
-client_id = prod-client-id
-client_secret = prod-client-secret
-```
-
-Deploy using a specific profile:
+### 1. Attach the bundle's Lakebase database to the app
 
 ```bash
-databricks bundle deploy --profile production
+APP_NAME=<your-app-name> \
+LAKEBASE_PROJECT=projects/fraud-analyst-hub-dev \
+./scripts/setup-workspace.sh --profile <cli-profile>
 ```
 
-**Note:** Personal Access Tokens (PATs) are legacy authentication. OAuth is strongly recommended for better security.
+This attaches the bundle-provisioned Lakebase (branch `main`) to the app as the `postgres`
+resource. Set `LAKEBASE_PROJECT` to match your bundle target. The review schema and tables
+are created automatically on first boot (`server.ts` → `onPluginsReady`), so there's
+nothing to migrate by hand.
 
-## Getting Started
+### 2. Point the app at this workspace's resources
 
-### Install Dependencies
+Edit the five per-workspace values in **`app.yaml`**:
+
+| Env var | What it is | How to find it |
+| --- | --- | --- |
+| `DATABRICKS_WAREHOUSE_ID` | SQL warehouse for the analytics queries (OBO) | `databricks warehouses list` |
+| `DATABRICKS_GENIE_SPACE_ID` | Genie space behind the assistant (OBO) | Genie UI / `databricks genie list-spaces` |
+| `DATABRICKS_JOB_ID` | Scoring job for the Real-time page (service principal) | `databricks jobs list` |
+| `FRAUD_CATALOG` | Catalog holding the gold tables | — |
+| `FRAUD_SCHEMA` | Schema holding the gold tables | — |
+
+`LAKEBASE_ENDPOINT` is **not** edited — it comes from the attached `postgres` resource.
+
+### 3. Grant the access the app needs
+
+- **App service principal** → `CAN_MANAGE_RUN` on the scoring job (jobs run as the SP).
+- **Each analyst** who uses the app → `Can use` on the warehouse, `Can run` on the Genie
+  space, and `SELECT` on `<FRAUD_CATALOG>.<FRAUD_SCHEMA>` (the analytics and assistant run
+  on behalf of the signed-in user, so they respect that user's own permissions).
+
+### 4. Publish
+
+Publish through App Builder. On first boot the app creates its review schema/tables in
+Lakebase and starts serving.
+
+> **Build note:** app builds download npm packages through the workspace's package proxy.
+> If a build fails with `ERR_PNPM_FETCH_403` / "No authorization header was set", that's a
+> workspace package-proxy / network configuration issue (not this app). Ensure the Apps
+> package proxy is provisioned and, under a restricted-egress network policy,
+> `registry.npmjs.org` is allowlisted.
+
+## Local development
 
 ```bash
+cp .env.example .env     # fill in the values for a dev workspace
 pnpm install
-```
-
-### Development
-
-Run the app in development mode with hot reload:
-
-```bash
 pnpm run dev
 ```
 
-The app will be available at the URL shown in the console output.
+The analytics queries need a reachable SQL warehouse and `SELECT` on the gold tables for
+your own identity. For Lakebase in local dev, set `LAKEBASE_ENDPOINT` (see `.env.example`).
 
-### Build
-
-Build both client and server for production:
-
-```bash
-pnpm run build
-```
-
-This creates:
-
-- `dist/server.js` - Compiled server bundle
-- `client/dist/` - Bundled client assets
-
-### Production
-
-Run the production build:
+## Code quality
 
 ```bash
-pnpm start
-```
-
-## Code Quality
-
-There are a few commands to help you with code quality:
-
-```bash
-# Type checking
 pnpm run typecheck
-
-# Linting
-pnpm run lint
-pnpm run lint:fix
-
-# Formatting
-pnpm run format
-pnpm run format:fix
+pnpm run lint        # pnpm run lint:fix
+pnpm run format      # pnpm run format:fix
+pnpm run test
 ```
 
-## Deployment with Databricks Asset Bundles
-
-### 1. Configure Bundle
-
-Update `databricks.yml` with your workspace settings:
-
-```yaml
-targets:
-  default:
-    workspace:
-      host: https://your-workspace.cloud.databricks.com
-```
-
-Make sure to replace all placeholder values in `databricks.yml` with your actual resource IDs.
-
-### 2. Deploy
-
-Deploy and start the app with a single command:
-
-```bash
-databricks apps deploy
-```
-
-`databricks apps deploy` validates the project, deploys it, starts the app, and prints its URL.
-
-### Deploy to Production
-
-1. Configure the production target in `databricks.yml`
-2. Deploy to production:
-
-```bash
-databricks apps deploy -t prod
-```
-
-> **Restarting a stopped app:** apps stop after a period of inactivity. To start one again without redeploying, run `databricks apps start <APP_NAME>`.
-
-## Project Structure
+## Project structure
 
 ```
-* client/          # React frontend
-  * src/           # Source code
-  * public/        # Static assets
-* server/          # Express backend
-  * server.ts      # Server entry point
-  * routes/        # Routes
-* shared/          # Shared types
-* databricks.yml   # Bundle configuration
-* app.yaml         # App configuration
-* .env.example     # Environment variables example
+client/                     # React frontend
+  src/pages/                # Overview, Live, Explore, Review, History, Mule
+  src/components/           # GenieAssistant, shared UI bits
+server/server.ts            # Express routes + Lakebase schema bootstrap
+config/queries/*.obo.sql    # Analytics queries (run as the signed-in user)
+scripts/setup-workspace.sh  # Per-workspace Lakebase provisioning + attach
+app.yaml                    # App configuration (the 5 per-workspace values)
+.env.example                # Local-dev environment template
 ```
 
-## Tech Stack
+## Tech stack
 
-- **Backend**: Node.js, Express
-- **Frontend**: React.js, TypeScript, Vite, Tailwind CSS, React Router
-- **UI Components**: Radix UI, shadcn/ui
-- **Databricks**: AppKit SDK
+- **Backend**: Node.js, Express, AppKit
+- **Frontend**: React, TypeScript, Vite, Tailwind CSS, React Router
+- **Databricks**: SQL warehouse (analytics), Genie, Lakeflow Jobs, Lakebase Postgres

@@ -52,8 +52,8 @@ function sameOrigin(req: Request): boolean {
   }
 }
 
-// Unity Catalog location of the pipeline's gold tables, set per target by the bundle
-// (resources/fraud_analyst_hub.app.yml -> config.env). The client passes them to every
+// Unity Catalog location of the pipeline's gold tables, set per workspace via
+// app.yaml env (FRAUD_CATALOG / FRAUD_SCHEMA). The client passes them to every
 // analytics query as :catalog / :schema (bound through IDENTIFIER(), never concatenated).
 const UC_NAME = /^[A-Za-z0-9_\-]{1,255}$/;
 const DATASET = {

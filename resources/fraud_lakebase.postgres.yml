@@ -13,11 +13,5 @@ resources:
       parent: ${resources.postgres_projects.fraud_lakebase.id}
       branch_id: main
       no_expiry: true
-
-  postgres_endpoints:
-    fraud_primary:
-      parent: ${resources.postgres_branches.fraud_main.id}
-      endpoint_id: primary
-      endpoint_type: ENDPOINT_TYPE_READ_WRITE
-      autoscaling_limit_min_cu: 1
-      autoscaling_limit_max_cu: 1
+  # No postgres_endpoints entry: Lakebase creates the read-write endpoint ('primary') automatically
+  # with the branch, so declaring it here fails with "read_write endpoint already exists".

@@ -8,10 +8,8 @@ resources:
     fraud_stream_simulation:
       name: Fraud Stream Simulation and Scoring
       max_concurrent_runs: 1
-      # Lets the app's service principal trigger runs (prevents target-level permissions from overriding the app grant)
-      permissions:
-        - level: CAN_MANAGE_RUN
-          service_principal_name: ${resources.apps.fraud_analyst_hub.service_principal_client_id}
+      # The app (created in an App Space via App Builder, not a bundle resource) gets CAN_MANAGE_RUN on this
+      # job through its 'job' app resource. Note: target-level permissions (prod) can reset that grant on deploy.
       queue:
         enabled: true
       parameters:

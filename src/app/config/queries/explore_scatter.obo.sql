@@ -4,8 +4,8 @@ SELECT
   CAST(fraud_score AS DOUBLE)  AS fraud_score
 -- :catalog / :schema come from the app's FRAUD_CATALOG / FRAUD_SCHEMA (set by the bundle); the
 -- sample values are only used by type generation.
--- @param catalog STRING = fe_bar
--- @param schema STRING = financial_fraud_detection_dataset
+-- @param catalog STRING = staging
+-- @param schema STRING = fraud_detection
 FROM IDENTIFIER(:catalog || '.' || :schema || '.gold_scored_transactions')
 WHERE (:txn_type = '' OR transaction_type = :txn_type)
   AND amount > 0

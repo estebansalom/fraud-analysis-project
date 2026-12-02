@@ -11,7 +11,9 @@ include:
 
 # The only variables. Every resource reads and writes in ${var.catalog}.${var.schema}:
 # the data volume ${var.volume} (historical/ and simulated/ folders), the pipeline tables and the model.
-# Workspace-global names (app, Lakebase project, serving endpoint) are suffixed with ${bundle.target}.
+# Workspace-global names (the Lakebase project, serving endpoint) are suffixed with ${bundle.target}.
+# The analyst app itself is deployed separately as an App Space micro-app (see src/app),
+# not by this bundle, so there is no app resource or app_space variable here.
 variables:
   catalog:
     description: Unity Catalog catalog used by every resource in the bundle
@@ -28,10 +30,6 @@ variables:
   warehouse_id:
     description: SQL warehouse used by the Genie agent and the app
     default: 584807d7c4dcd9a3
-  app_space:
-    description: Name of the existing App Space the app is created in (workspace-specific)
-    default: default-app-space
-
 targets:
   dev:
     # The default target uses 'mode: development' to create a development copy.
@@ -41,11 +39,16 @@ targets:
     mode: development
     default: true
     workspace:
-      host: https://adb-7405618997967433.13.azuredatabricks.net
+      host: https://adb-7405609728707397.17.azuredatabricks.net/
+    variables:
+      catalog: staging
+      schema: fraud_detection
+      volume: kaggle_dataset
+      warehouse_id: e24dde9157f4adab
   prod:
     mode: production
     workspace:
-      host: https://adb-7405618997967433.13.azuredatabricks.net
+      host: https://adb-7405609728707397.17.azuredatabricks.net/
       # We explicitly deploy to /Workspace/Users/esteban.salom@databricks.com to make sure we only have a single copy.
       root_path: /Workspace/Users/esteban.salom@databricks.com/.bundle/${bundle.name}/${bundle.target}
     permissions:
